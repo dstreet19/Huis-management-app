@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huis</title>
+<script src="https://accounts.google.com/gsi/client" async defer onload="start()"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #faf7f2; color: #2b2b2b; }
+  main { text-align: center; padding: 24px; }
+  h1 { font-size: 1.8rem; margin: 0 0 16px; }
+  #melding { margin-top: 16px; color: #a33; min-height: 1.2em; }
+  button { margin-top: 24px; padding: 8px 16px; border: 1px solid #ccc; border-radius: 8px; background: #fff; font-size: 0.95rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="aanmelden">
+    <h1>Huis</h1>
+    <div id="knop"></div>
+    <p id="melding"></p>
+  </section>
+  <section id="welkom" hidden>
+    <h1 id="groet"></h1>
+    <button id="afmelden">Afmelden</button>
+  </section>
+</main>
+<script>
+// Openbaar en niet geheim: client-ID en adres van het script. Geen persoonsgegevens in deze code.
+const CLIENT_ID = '170466524261-v4kq4j6pppd0ko00br8lj2iltjqceiq9.apps.googleusercontent.com';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0MJgMeiifZfQ858Ok4vKGGkz-L19hy7kxWG_aFOUNP_NTpfFY5SrHrxBNDSWyi1NYuA/exec';
+let token = null; // alleen in het geheugen, niet bewaard op het toestel
+
+function start() {
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: aangemeld, auto_select: true });
+  google.accounts.id.renderButton(document.getElementById('knop'), { theme: 'outline', size: 'large', locale: 'nl', text: 'signin_with' });
+  google.accounts.id.prompt();
+}
+
+async function aangemeld(r) {
+  token = r.credential;
+  toon('');
+  try {
+    const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ actie: 'wie', token }) });
+    const d = await a.json();
+    if (d.ok) {
+      document.getElementById('groet').textContent = 'Hoi ' + d.voornaam + '! Fijn dat je er bent! 🎉';
+      document.getElementById('aanmelden').hidden = true;
+      document.getElementById('welkom').hidden = false;
+    } else { token = null; toon('Geen toegang.'); }
+  } catch (e) { token = null; toon('Er ging iets mis. Probeer opnieuw.'); }
+}
+
+function toon(tekst) { document.getElementById('melding').textContent = tekst; }
+
+document.getElementById('afmelden').onclick = () => {
+  token = null;
+  google.accounts.id.disableAutoSelect();
+  document.getElementById('welkom').hidden = true;
+  document.getElementById('aanmelden').hidden = false;
+};
+</script>
+</body>
+</html>
