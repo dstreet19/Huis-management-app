@@ -3,26 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Huis</title>
+<title>Ons huis</title>
 <script src="https://accounts.google.com/gsi/client" async defer onload="start()"></script>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #faf7f2; color: #2b2b2b; }
-  main { text-align: center; padding: 24px; }
-  h1 { font-size: 1.8rem; margin: 0 0 16px; }
-  #melding { margin-top: 16px; color: #a33; min-height: 1.2em; }
-  button { margin-top: 24px; padding: 8px 16px; border: 1px solid #ccc; border-radius: 8px; background: #fff; font-size: 0.95rem; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #26215C; color: #EEEDFE; }
+  main { text-align: center; padding: 24px; width: 100%; max-width: 360px; }
+  .logo { width: 88px; height: 88px; margin: 0 auto; border-radius: 50%; background: #FAC775; display: flex; align-items: center; justify-content: center; }
+  .logo svg { width: 46px; height: 46px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 2.2rem; margin: 18px 0 4px; }
+  .sub { color: #AFA9EC; margin: 0 0 28px; font-size: 0.95rem; }
+  #knop { display: flex; justify-content: center; }
+  #melding { margin-top: 18px; color: #F7C1C1; min-height: 1.2em; }
+  .groet { background: #3C3489; color: #FAEEDA; border-radius: 16px; padding: 18px 20px; font-size: 1.25rem; line-height: 1.4; margin: 0; }
+  .weetje { color: #FAC775; font-size: 0.95rem; line-height: 1.5; margin: 18px 4px 0; }
+  button { margin-top: 28px; padding: 9px 20px; border: 1px solid #7F77DD; border-radius: 999px; background: transparent; color: #CECBF6; font-size: 0.95rem; cursor: pointer; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#412402" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div>
+  <h1>Ons huis</h1>
+  <p class="sub">Voorraad, menu, boodschappen</p>
   <section id="aanmelden">
-    <h1>Huis</h1>
     <div id="knop"></div>
     <p id="melding"></p>
   </section>
   <section id="welkom" hidden>
-    <h1 id="groet"></h1>
+    <p class="groet" id="groet"></p>
+    <p class="weetje" id="weetje"></p>
     <button id="afmelden">Afmelden</button>
   </section>
 </main>
@@ -30,11 +39,28 @@
 // Openbaar en niet geheim: client-ID en adres van het script. Geen persoonsgegevens in deze code.
 const CLIENT_ID = '170466524261-v4kq4j6pppd0ko00br8lj2iltjqceiq9.apps.googleusercontent.com';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0MJgMeiifZfQ858Ok4vKGGkz-L19hy7kxWG_aFOUNP_NTpfFY5SrHrxBNDSWyi1NYuA/exec';
-let token = null; // alleen in het geheugen, niet bewaard op het toestel
+let token = null;
+const GROETEN = ['Hoi {n}! Fijn dat je er bent! 🎉', 'Dag {n}! Wat eten we vandaag? 🍽️', 'Hey {n}! Goed je te zien! 👋', 'Welkom thuis, {n}! 🏠', 'Hallo {n}! Klaar voor een lekkere week? ✨'];
+const WEETJES = [
+  'Brood blijft langer vers in de diepvries dan in de koelkast.',
+  'Bewaar een scheutje pastawater: het maakt je saus smeuïger.',
+  'Leg bananen apart: ze laten ander fruit sneller rijpen.',
+  'Tomaten smaken beter buiten de koelkast.',
+  'Honing bederft zo goed als nooit.',
+  'Vers ei? Een vers ei zinkt in water, een oud ei gaat drijven.',
+  'Basilicum blijft langer mooi als een boeketje in een glas water.',
+  'Gekookte rijst snel laten afkoelen en binnen een dag opeten.',
+  'Diepvriesgroenten zijn vaak even voedzaam als verse.',
+  'Een scherp mes geeft minder tranen bij het uien snijden.',
+  'Restjes van vanavond zijn de lunch van morgen.',
+  'Samen aan tafel smaakt alles net iets beter.',
+  'Een goed weekmenu is al half de boodschappen.'
+];
+const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen in het geheugen, niet bewaard op het toestel
 
 function start() {
   google.accounts.id.initialize({ client_id: CLIENT_ID, callback: aangemeld, auto_select: true });
-  google.accounts.id.renderButton(document.getElementById('knop'), { theme: 'outline', size: 'large', locale: 'nl', text: 'signin_with' });
+  google.accounts.id.renderButton(document.getElementById('knop'), { theme: 'outline', size: 'large', shape: 'pill', locale: 'nl', text: 'signin_with' });
   google.accounts.id.prompt();
 }
 
@@ -45,7 +71,8 @@ async function aangemeld(r) {
     const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ actie: 'wie', token }) });
     const d = await a.json();
     if (d.ok) {
-      document.getElementById('groet').textContent = 'Hoi ' + d.voornaam + '! Fijn dat je er bent! 🎉';
+      document.getElementById('groet').textContent = kies(GROETEN).replace('{n}', d.voornaam);
+      document.getElementById('weetje').textContent = '💡 ' + kies(WEETJES);
       document.getElementById('aanmelden').hidden = true;
       document.getElementById('welkom').hidden = false;
     } else { token = null; toon('Geen toegang.'); }
