@@ -37,7 +37,8 @@
   .rij { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #3C3489; }
   .naam { flex: 1; min-width: 0; }
   .voor { font-size: 0.75rem; color: #AFA9EC; }
-  .rij.huis .naam { color: #AFA9EC; }                    /* 🏠: niet bestellen, gedempt */
+  .rij.huis { background: #1E1A4A; border-radius: 8px; }  /* 🏠: regel zakt zacht weg (net donkerder dan de achtergrond) */
+  .rij.huis .naam { color: #AFA9EC; font-style: italic; }
   .rij.huis input.k { border-style: dashed; background: transparent; color: #7F77DD; }
   .net { background: #791F1F; color: #FCEBEB; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; font-size: 0.9rem; }
   .rij.weg .naam { color: #888780; text-decoration: line-through; }
@@ -244,7 +245,8 @@ function toonAanvullen() {
 // Onder de tegels: wat deze week gemeld of extra toegevoegd is, zodat niemand het opnieuw meldt.
 function toonDezeWeek() {
   const vak = $('deze-week'); vak.replaceChildren();
-  const rijen = lijstRijen(huidigeWeek()).filter(r => ['signaal', 'extra'].includes(laag(r.bron)) && laag(r.status) !== 'ingetrokken');
+  const tegels = new Set(P.filter(p => laag(p.tegel) === 'ja').map(p => laag(p.naam)));   // tegels tonen hun stand zelf
+  const rijen = lijstRijen(huidigeWeek()).filter(r => ['signaal', 'extra'].includes(laag(r.bron)) && laag(r.status) !== 'ingetrokken' && !tegels.has(laag(r.product)));
   if (!rijen.length) return;
   vak.appendChild(el('div', 'afd', 'Gemeld of extra, deze week'));
   rijen.sort((a, b) => String(b.tijd || '9').localeCompare(String(a.tijd || '9'))).forEach(r => {   // recentste bovenaan
