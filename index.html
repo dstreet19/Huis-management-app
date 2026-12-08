@@ -324,12 +324,17 @@ async function zetAantal(r, tekst) {
 function extraFormulier(hw) {
   const vak = el('div', null); vak.style.marginTop = '12px';
   const p = el('input', 'veld'); p.placeholder = 'Product, bv. koffie in promo'; p.maxLength = 60; p.autocomplete = 'off';
-  const keuzes = el('datalist'); keuzes.id = 'productkeuzes';             // suggesties uit de productenlijst, zoals bij zoeken
-  P.forEach(x => { const o = el('option'); o.value = x.naam; keuzes.appendChild(o); }); p.setAttribute('list', 'productkeuzes');
+  const keuzes = el('div');                                // suggesties uit de productenlijst, zelfde lijstje als bij zoeken
+  const toonKeuzes = () => { keuzes.replaceChildren(); const q = p.value.trim(); if (q.length < 2) return;
+    P.filter(x => laag(x.naam).includes(laag(q)) && laag(x.naam) !== laag(q)).slice(0, 6).forEach(x => {
+      const rij = el('div', 'rij'); const n = el('div', 'naam', x.naam); n.appendChild(el('div', 'voor', x.afdeling)); rij.appendChild(n);
+      const k = el('button', 'k', '+'); k.setAttribute('aria-label', 'kies ' + x.naam); rij.appendChild(k);
+      rij.style.cursor = 'pointer'; rij.onclick = () => { p.value = x.naam; toonKeuzes(); a.focus(); a.select(); };
+      keuzes.appendChild(rij); }); };
   const a = el('input', 'veld'); a.value = '1'; a.setAttribute('inputmode', 'numeric'); a.maxLength = 3; a.style.marginTop = '8px'; a.setAttribute('aria-label', 'aantal');
   const f = el('p', 'melding');
   const b = el('button', 'knop aan', 'Toevoegen als besteld'); b.style.marginTop = '8px';
-  p.oninput = () => { f.textContent = ''; };
+  p.oninput = () => { f.textContent = ''; toonKeuzes(); };
   b.onclick = async () => {
     const naam = p.value.trim(), n = a.value.replace(/\D/g, '') || '1';
     if (!naam) { f.textContent = 'Typ eerst een product.'; return; }
