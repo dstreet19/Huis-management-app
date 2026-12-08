@@ -75,7 +75,7 @@
       <div class="tegels" id="tegels"></div>
       <input class="veld" id="zoek" style="margin-top:12px" placeholder="Iets anders? Zoek een product" autocomplete="off">
       <div id="resultaten"></div>
-      <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Nog eens tikken haalt de melding weg.</p>
+      <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Weghalen: 2 keer tikken.</p>
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
@@ -106,7 +106,7 @@ const WEETJES = [
 ];
 const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen in het geheugen, niet bewaard op het toestel
 
-let token = null, voornaam = '', tab = 'aanvullen', P = [], L = [], W = [], extraOpen = false;
+let token = null, voornaam = '', tab = 'aanvullen', P = [], L = [], W = [], extraOpen = false, bevestig = '', bevestigKlok;
 const $ = id => document.getElementById(id);
 const laag = s => String(s == null ? '' : s).toLowerCase().trim();
 const leeg = s => String(s == null ? '' : s).trim() === '';
@@ -218,24 +218,29 @@ function toonAanvullen() {
 }
 function tegel(naam) {
   const r = opLijst(naam), b = el('button', 'tegel' + (r ? ' op' : ''), naam);
-  if (r) b.appendChild(el('small', null, laag(r.bron) === 'signaal' ? 'op de lijst · ' + (r.door || '') + ' ' + tijdKort(r.tijd) : 'staat al op de lijst'));
+  if (r) b.appendChild(el('small', null, bevestig === laag(naam) ? 'nog eens tikken = weghalen' : (laag(r.bron) === 'signaal' ? 'op de lijst · ' + (r.door || '') + ' ' + tijdKort(r.tijd) : 'staat al op de lijst')));
   b.onclick = () => meld(naam);
   return b;
 }
 async function meld(naam) {
   const r = opLijst(naam);
   if (r && laag(r.bron) !== 'signaal') { fout(naam + ' staat al op de lijst.'); return; }
-  if (r) {                                               // nog eens tikken: melding intrekken
+  if (r && bevestig !== laag(naam)) {                     // weghalen vraagt 2 tikken binnen 4 s (touchscreens)
+    bevestig = laag(naam); clearTimeout(bevestigKlok); bevestigKlok = setTimeout(() => { bevestig = ''; toon(); }, 4000); toon(); return;
+  }
+  bevestig = ''; clearTimeout(bevestigKlok);
+  if (r) {                                               // bevestigd: melding intrekken
     const oud = r.status; r.status = 'ingetrokken'; toon();
     try { await vraag({ actie: 'wijzig', tab: 'lijst', rij: r._rij, kolom: 'status', waarde: 'ingetrokken' }); } catch (e) { r.status = oud; toon(); mislukt(e); }
     return;
   }
   const p = P.find(x => laag(x.naam) === laag(naam));
   const nieuw = { week: '', afdeling: p ? p.afdeling : '', product: p ? p.naam : naam, voor: '', bron: 'signaal', gevraagd: '1', besteld_aantal: '', status: 'te bestellen', label: '' };
-  const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: '' }, nieuw); L.push(lokaal); toon();
+  const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: nu() }, nieuw); L.push(lokaal); toon();
   try { const d = await vraag({ actie: 'voegtoe', tab: 'lijst', rij: nieuw }); lokaal._rij = d.rij; }
   catch (e) { L.splice(L.indexOf(lokaal), 1); toon(); mislukt(e); }
 }
+function nu() { const d = new Date(), t = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + t(d.getMonth() + 1) + '-' + t(d.getDate()) + ' ' + t(d.getHours()) + ':' + t(d.getMinutes()); }
 $('zoek').oninput = zoekResultaten;
 function zoekResultaten() {
   const vak = $('resultaten'); vak.replaceChildren();
@@ -243,7 +248,7 @@ function zoekResultaten() {
   const gevonden = P.filter(p => laag(p.naam).includes(laag(q))).slice(0, 8);
   gevonden.forEach(p => {
     const r = opLijst(p.naam), rij = el('div', 'rij');
-    const n = el('div', 'naam', p.naam); n.appendChild(el('div', 'voor', r ? 'staat op de lijst' : p.afdeling)); rij.appendChild(n);
+    const n = el('div', 'naam', p.naam); n.appendChild(el('div', 'voor', r ? (bevestig === laag(p.naam) ? 'nog eens tikken = weghalen' : 'staat op de lijst') : p.afdeling)); rij.appendChild(n);
     const b = el('button', 'k' + (r ? ' aan' : ''), r ? '✓' : '+'); b.setAttribute('aria-label', 'op de lijst'); b.onclick = () => meld(p.naam); rij.appendChild(b);
     vak.appendChild(rij);
   });
@@ -318,7 +323,9 @@ async function zetAantal(r, tekst) {
 }
 function extraFormulier(hw) {
   const vak = el('div', null); vak.style.marginTop = '12px';
-  const p = el('input', 'veld'); p.placeholder = 'Product, bv. koffie in promo'; p.maxLength = 60;
+  const p = el('input', 'veld'); p.placeholder = 'Product, bv. koffie in promo'; p.maxLength = 60; p.autocomplete = 'off';
+  const keuzes = el('datalist'); keuzes.id = 'productkeuzes';             // suggesties uit de productenlijst, zoals bij zoeken
+  P.forEach(x => { const o = el('option'); o.value = x.naam; keuzes.appendChild(o); }); p.setAttribute('list', 'productkeuzes');
   const a = el('input', 'veld'); a.value = '1'; a.setAttribute('inputmode', 'numeric'); a.maxLength = 3; a.style.marginTop = '8px'; a.setAttribute('aria-label', 'aantal');
   const f = el('p', 'melding');
   const b = el('button', 'knop aan', 'Toevoegen als besteld'); b.style.marginTop = '8px';
@@ -332,7 +339,7 @@ function extraFormulier(hw) {
     try { const d = await vraag({ actie: 'voegtoe', tab: 'lijst', rij: nieuw }); lokaal._rij = d.rij; }
     catch (e) { L.splice(L.indexOf(lokaal), 1); toon(); mislukt(e); }
   };
-  vak.append(p, a, b, f);
+  vak.append(p, keuzes, a, b, f);
   return vak;
 }
 async function afsluiten(hw, open) {
