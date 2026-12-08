@@ -37,7 +37,9 @@
   .rij { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #3C3489; }
   .naam { flex: 1; min-width: 0; }
   .voor { font-size: 0.75rem; color: #AFA9EC; }
-  .rij.klaar .naam { color: #AFA9EC; }
+  .rij.huis .naam { color: #AFA9EC; }                    /* 🏠: niet bestellen, gedempt */
+  .rij.huis input.k { border-style: dashed; background: transparent; color: #7F77DD; }
+  .net { background: #791F1F; color: #FCEBEB; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; font-size: 0.9rem; }
   .rij.weg .naam { color: #888780; text-decoration: line-through; }
   .k { box-sizing: border-box; width: 36px; height: 36px; border-radius: 9px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 1rem; padding: 0; flex: none; cursor: pointer; }
   .k.aan { background: #FAC775; border-color: #FAC775; }
@@ -70,6 +72,7 @@
       <button class="tab aan" id="tab-aanvullen">Aanvullen</button>
       <button class="tab" id="tab-boodschappen">Boodschappen</button>
     </div>
+    <p class="net" id="net" hidden></p>
     <p class="melding" id="fout"></p>
     <div id="aanvullen">
       <h2>Laatste genomen? Tik het aan.</h2>
@@ -77,6 +80,7 @@
       <input class="veld" id="zoek" style="margin-top:12px" placeholder="Iets anders? Zoek een product" autocomplete="off">
       <div id="resultaten"></div>
       <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Weghalen: 2 keer tikken.</p>
+      <div id="deze-week"></div>
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
@@ -155,6 +159,10 @@ async function vraag(body) {
   try {
     const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
     d = await a.json();
+    net('');
+  } catch (e) {
+    net(navigator.onLine === false ? 'Geen internet. Wat je nu tikt, wordt niet bewaard.' : 'Het blad is niet bereikbaar (internet of Google). Wat je nu tikt, wordt niet bewaard. Probeer straks opnieuw.');
+    throw new Error('net');
   } finally {
     if (schrijft && --bezig === 0 && herladen) { herladen = false; setTimeout(laad, 0); }
   }
@@ -176,12 +184,16 @@ async function laad() {
     const [p, l, w] = await Promise.all(['producten', 'lijst', 'week'].map(t => vraag({ actie: 'lees', tab: t })));
     P = objecten(p.rijen); L = objecten(l.rijen); W = objecten(w.rijen);
     toon();
-  } catch (e) { if (e.message !== 'toegang') fout('Laden lukte niet. Probeer opnieuw.'); }
+  } catch (e) { if (e.message !== 'toegang' && e.message !== 'net') fout('Laden lukte niet. Probeer opnieuw.'); }
 }
 
 let foutKlok;
 function fout(tekst) { $('fout').textContent = tekst; clearTimeout(foutKlok); foutKlok = setTimeout(() => { $('fout').textContent = ''; }, 5000); }
-function mislukt(e) { if (e.message !== 'toegang') fout('Niet opgeslagen. Probeer opnieuw.'); }
+function mislukt(e) { if (e.message !== 'toegang' && e.message !== 'net') fout('Niet opgeslagen. Probeer opnieuw.'); }
+function net(tekst) { const b = $('net'); b.textContent = tekst; b.hidden = !tekst; }
+window.addEventListener('offline', () => net('Geen internet. Wat je nu tikt, wordt niet bewaard.'));
+window.addEventListener('online', () => { net(''); if (token) laad(); });
+setTimeout(() => { if (!window.google) $('melding').textContent = 'Aanmelden lukt niet: geen internet of Google is niet bereikbaar. Probeer later opnieuw.'; }, 10000);
 
 // ---------- datums en weken ----------
 function sleutel(w) {                                   // '2026-12-19' of '19/12/2026' → '2026-12-19'
@@ -206,7 +218,8 @@ const afdIndex = a => { const i = AFDELINGEN.indexOf(laag(a)); return i < 0 ? 99
 
 // Regels van de huidige bestelling: met de week van nu, of nog zonder week (meldingen, nog open).
 function lijstRijen(hw) { return L.filter(r => laag(r.status) !== 'ingetrokken' && ((hw && zelfdeWeek(r.week, hw.week)) || (leeg(r.week) && isOpen(r)))); }
-function opLijst(naam) { const hw = huidigeWeek(); return L.find(r => laag(r.product) === laag(naam) && isOpen(r) && (leeg(r.week) || (hw && zelfdeWeek(r.week, hw.week)))); }
+function opLijst(naam) { const hw = huidigeWeek(); return L.find(r => laag(r.product) === laag(naam) && ((isOpen(r) && (leeg(r.week) || (hw && zelfdeWeek(r.week, hw.week)))) || (hw && zelfdeWeek(r.week, hw.week) && ['besteld', 'in huis'].includes(laag(r.status))))); }
+const STATUSTEKST = { 'besteld': '✅ besteld', 'in huis': '🏠 nog in huis', 'niet beschikbaar': '⛔ niet beschikbaar', 'niet geleverd': '🚫 niet geleverd' };
 
 // ---------- schermen ----------
 function toon() {
@@ -226,16 +239,30 @@ function toonAanvullen() {
   const vak = $('tegels'); vak.replaceChildren();
   P.filter(p => laag(p.tegel) === 'ja').slice(0, 12).forEach(p => vak.appendChild(tegel(p.naam)));
   zoekResultaten();
+  toonDezeWeek();
+}
+// Onder de tegels: wat deze week gemeld of extra toegevoegd is, zodat niemand het opnieuw meldt.
+function toonDezeWeek() {
+  const vak = $('deze-week'); vak.replaceChildren();
+  const rijen = lijstRijen(huidigeWeek()).filter(r => ['signaal', 'extra'].includes(laag(r.bron)) && laag(r.status) !== 'ingetrokken');
+  if (!rijen.length) return;
+  vak.appendChild(el('div', 'afd', 'Gemeld of extra, deze week'));
+  rijen.sort((a, b) => String(b.tijd || '9').localeCompare(String(a.tijd || '9'))).forEach(r => {   // recentste bovenaan
+    const rij = el('div', 'rij'), n = el('div', 'naam', r.product);
+    n.appendChild(el('div', 'voor', (laag(r.bron) === 'extra' ? 'extra' : 'gemeld') + (r.door ? ' · ' + r.door : '') + (tijdKort(r.tijd) ? ' · ' + tijdKort(r.tijd) : '')));
+    rij.appendChild(n); rij.appendChild(el('span', 'voor', isOpen(r) ? 'te bestellen' : (STATUSTEKST[laag(r.status)] || '')));
+    vak.appendChild(rij);
+  });
 }
 function tegel(naam) {
   const r = opLijst(naam), b = el('button', 'tegel' + (r ? ' op' : ''), naam);
-  if (r) b.appendChild(el('small', null, bevestig === laag(naam) ? 'nog eens tikken = weghalen' : (laag(r.bron) === 'signaal' ? 'op de lijst · ' + (r.door || '') + ' ' + tijdKort(r.tijd) : 'staat al op de lijst')));
+  if (r) b.appendChild(el('small', null, bevestig === laag(naam) ? 'nog eens tikken = weghalen' : (!isOpen(r) ? STATUSTEKST[laag(r.status)] || 'op de lijst' : (laag(r.bron) === 'signaal' ? 'op de lijst · ' + (r.door || '') + ' ' + tijdKort(r.tijd) : 'staat al op de lijst'))));
   b.onclick = () => meld(naam);
   return b;
 }
 async function meld(naam) {
   const r = opLijst(naam);
-  if (r && laag(r.bron) !== 'signaal') { fout(naam + ' staat al op de lijst.'); return; }
+  if (r && (laag(r.bron) !== 'signaal' || !isOpen(r))) { fout(naam + ' staat al op de lijst van deze week' + (isOpen(r) ? '.' : ' (' + (STATUSTEKST[laag(r.status)] || '') + ').')); return; }
   if (r && bevestig !== laag(naam)) {                     // weghalen vraagt 2 tikken binnen 4 s (touchscreens)
     bevestig = laag(naam); clearTimeout(bevestigKlok); bevestigKlok = setTimeout(() => { bevestig = ''; toon(); }, 4000); toon(); return;
   }
@@ -296,7 +323,7 @@ function toonBoodschappen() {
   if (extraOpen) vak.appendChild(extraFormulier(hw));
 }
 function regel(r) {
-  const s = laag(r.status), rij = el('div', 'rij' + (s === 'niet beschikbaar' ? ' weg' : (isOpen(r) ? '' : ' klaar')));
+  const s = laag(r.status), rij = el('div', 'rij' + (s === 'niet beschikbaar' ? ' weg' : (s === 'in huis' ? ' huis' : '')));
   const n = el('div', 'naam', r.product + (leeg(r.label) ? '' : ' ' + r.label));
   const sub = [laag(r.bron) === 'wekelijks' ? 'wekelijks' : '', laag(r.bron) === 'signaal' ? 'gemeld' + (r.door ? ' door ' + r.door : '') : '', laag(r.bron) === 'extra' ? 'extra' : '', String(r.voor || '').trim()].filter(x => x).join(' · ');
   if (sub) n.appendChild(el('div', 'voor', sub));
