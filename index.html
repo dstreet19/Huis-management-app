@@ -107,6 +107,7 @@ const WEETJES = [
 ];
 const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen in het geheugen, niet bewaard op het toestel
 
+let bezig = 0, herladen = false;                          // tikken onderweg: niet herladen (anders even oude toestand)
 let token = null, voornaam = '', tab = 'aanvullen', P = [], L = [], W = [], extraOpen = false, bevestig = '', bevestigKlok;
 const $ = id => document.getElementById(id);
 const laag = s => String(s == null ? '' : s).toLowerCase().trim();
@@ -148,8 +149,15 @@ $('afmelden').onclick = () => { google.accounts.id.disableAutoSelect(); opnieuwA
 async function vraag(body) {
   if (!token) throw new Error('toegang');
   body.token = token;
-  const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
-  const d = await a.json();
+  const schrijft = body.actie === 'voegtoe' || body.actie === 'wijzig';
+  if (schrijft) bezig++;
+  let d;
+  try {
+    const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+    d = await a.json();
+  } finally {
+    if (schrijft && --bezig === 0 && herladen) { herladen = false; setTimeout(laad, 0); }
+  }
   if (!d.ok && d.fout === 'geen toegang') { opnieuwAanmelden(voornaam ? 'Meld je opnieuw aan.' : 'Geen toegang.'); throw new Error('toegang'); }
   if (!d.ok) throw new Error(d.fout || 'fout');
   return d;
@@ -163,6 +171,7 @@ function objecten(rijen) {
 }
 
 async function laad() {
+  if (bezig) { herladen = true; return; }
   try {
     const [p, l, w] = await Promise.all(['producten', 'lijst', 'week'].map(t => vraag({ actie: 'lees', tab: t })));
     P = objecten(p.rijen); L = objecten(l.rijen); W = objecten(w.rijen);
@@ -189,7 +198,8 @@ function datum(w) {
 }
 function tijdKort(t) { const m = String(t || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/); if (!m) return ''; const n = new Date();
   return (Number(m[1]) === n.getFullYear() && Number(m[2]) === n.getMonth() + 1 && Number(m[3]) === n.getDate()) ? m[4] : Number(m[3]) + '/' + Number(m[2]); }
-function huidigeWeek() { const w = W.filter(x => !leeg(x.week)).sort((a, b) => sleutel(a.week).localeCompare(sleutel(b.week))); return w.length ? w[w.length - 1] : null; }
+// Huidige week = de oudste week die nog niet als geleverd is afgesloten. Lotte kan zo weken vooruit klaarzetten.
+function huidigeWeek() { const w = W.filter(x => !leeg(x.week) && laag(x.stap) !== 'geleverd').sort((a, b) => sleutel(a.week).localeCompare(sleutel(b.week))); return w.length ? w[0] : null; }
 const zelfdeWeek = (a, b) => !leeg(a) && !leeg(b) && sleutel(a) === sleutel(b);
 const isOpen = r => ['', 'te bestellen'].includes(laag(r.status));
 const afdIndex = a => { const i = AFDELINGEN.indexOf(laag(a)); return i < 0 ? 999 : i; };
@@ -265,14 +275,14 @@ function zoekResultaten() {
 function toonBoodschappen() {
   const vak = $('boodschappen'); vak.replaceChildren();
   const hw = huidigeWeek(), rijen = lijstRijen(hw);
-  if (hw && ['besteld', 'geleverd'].includes(laag(hw.stap))) { toonLevering(vak, hw); return; }
+  if (hw && laag(hw.stap) === 'besteld') { toonLevering(vak, hw); return; }
   const open = rijen.filter(isOpen).length;
   const kop = el('div', 'titelrij'); kop.appendChild(el('h2', null, 'Boodschappenlijst' + (hw ? ', week van ' + datum(hw.week) : '')));
   kop.appendChild(el('span', 'teller', 'nog ' + open + ' van ' + rijen.length)); vak.appendChild(kop);
   if (hw && !leeg(hw.boodschappendag)) vak.appendChild(el('p', 'uitleg', 'Boodschappen: ' + datum(hw.boodschappendag)));
   vak.appendChild(el('p', 'uitleg', 'aantal · ✅ besteld · 🏠 nog in huis · ⛔ niet beschikbaar'));
   vak.appendChild(el('p', 'uitleg', '🏠 naast de naam = volgens Lotte in huis · ❄️ = invriezen'));
-  if (!hw) vak.appendChild(el('p', 'uitleg', 'Lotte heeft de lijst van deze week nog niet klaargezet. Meldingen staan er al op.'));
+  if (!hw) vak.appendChild(el('p', 'uitleg', 'Lotte heeft de volgende week nog niet klaargezet. Meldingen staan er al op.'));
   let afd = null;
   rijen.slice().sort((a, b) => afdIndex(a.afdeling) - afdIndex(b.afdeling) || laag(a.product).localeCompare(laag(b.product))).forEach(r => {
     const naamAfd = afdIndex(r.afdeling) === 999 ? 'overig' : laag(r.afdeling);
@@ -374,7 +384,9 @@ function toonLevering(vak, hw) {
   });
   const nieuw = L.filter(r => leeg(r.week) && isOpen(r)).length;
   if (nieuw) vak.appendChild(el('p', 'uitleg', nieuw + ' nieuwe melding' + (nieuw === 1 ? '' : 'en') + ' voor de volgende bestelling.'));
-  const terug = el('button', 'knop', 'Toch nog iets wijzigen aan de bestelling'); terug.style.marginTop = '14px';
+  const klaar = el('button', 'knop aan', 'Levering gecontroleerd'); klaar.style.marginTop = '14px'; klaar.style.width = '100%';
+  klaar.onclick = () => zetStap(hw, 'geleverd'); vak.appendChild(klaar);
+  const terug = el('button', 'knop', 'Toch nog iets wijzigen aan de bestelling'); terug.style.marginTop = '10px';
   terug.onclick = () => zetStap(hw, 'lijst klaar'); vak.appendChild(terug);
 }
 </script>
