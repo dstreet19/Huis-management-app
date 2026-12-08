@@ -11,40 +11,83 @@
 <meta name="apple-mobile-web-app-title" content="Ons huis">
 <script src="https://accounts.google.com/gsi/client" async defer onload="start()"></script>
 <style>
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #26215C; color: #EEEDFE; }
-  main { text-align: center; padding: 24px; width: 100%; max-width: 360px; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; min-height: 100vh; background: #26215C; color: #EEEDFE; }
+  main { margin: 0 auto; padding: 18px 14px 40px; max-width: 440px; }
+  #aanmelden { text-align: center; padding-top: 10vh; }
   .logo { width: 88px; height: 88px; margin: 0 auto; border-radius: 50%; background: #FAC775; display: flex; align-items: center; justify-content: center; }
   .logo svg { width: 46px; height: 46px; }
   h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 2.2rem; margin: 18px 0 4px; }
   .sub { color: #AFA9EC; margin: 0 0 28px; font-size: 0.95rem; }
   #knop { display: flex; justify-content: center; }
-  #melding { margin-top: 18px; color: #F7C1C1; min-height: 1.2em; }
-  .groet { background: #3C3489; color: #FAEEDA; border-radius: 16px; padding: 18px 20px; font-size: 1.25rem; line-height: 1.4; margin: 0; }
-  .weetje { color: #FAC775; font-size: 0.95rem; line-height: 1.5; margin: 18px 4px 0; }
-  button { margin-top: 28px; padding: 9px 20px; border: 1px solid #7F77DD; border-radius: 999px; background: transparent; color: #CECBF6; font-size: 0.95rem; cursor: pointer; }
+  .melding { color: #F7C1C1; min-height: 1.2em; margin: 8px 0; font-size: 0.9rem; }
+  .kop { background: #3C3489; border-radius: 16px; padding: 12px 14px; }
+  .groet { color: #FAEEDA; font-size: 1.1rem; margin: 0; }
+  .weetje { color: #FAC775; font-size: 0.85rem; margin: 4px 0 0; line-height: 1.4; }
+  .tabs { display: flex; gap: 8px; margin: 14px 0 4px; }
+  .tab { flex: 1; padding: 9px; border-radius: 999px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 0.95rem; cursor: pointer; }
+  .tab.aan { background: #FAC775; color: #412402; border-color: #FAC775; }
+  h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.3rem; margin: 6px 0 8px; }
+  .titelrij { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .teller { color: #FAC775; white-space: nowrap; }
+  .tegels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tegel { background: #3C3489; border: 0; border-radius: 12px; color: #EEEDFE; padding: 12px 6px; min-height: 64px; font-size: 0.9rem; cursor: pointer; }
+  .tegel.op { background: #FAC775; color: #412402; }
+  .tegel small { display: block; font-size: 0.72rem; margin-top: 3px; }
+  .veld { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid #7F77DD; background: #3C3489; color: #EEEDFE; font-size: 1rem; }
+  .rij { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #3C3489; }
+  .naam { flex: 1; min-width: 0; }
+  .voor { font-size: 0.75rem; color: #AFA9EC; }
+  .rij.klaar .naam { color: #AFA9EC; }
+  .rij.weg .naam { color: #888780; text-decoration: line-through; }
+  .k { box-sizing: border-box; width: 36px; height: 36px; border-radius: 9px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 1rem; padding: 0; flex: none; cursor: pointer; }
+  .k.aan { background: #FAC775; border-color: #FAC775; }
+  input.k { width: 44px; background: #3C3489; color: #EEEDFE; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+  input.k::-webkit-outer-spin-button, input.k::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input.k.anders { border: 2px solid #FAC775; }
+  .afd { font-size: 0.75rem; color: #FAC775; margin-top: 12px; }
+  .uitleg { font-size: 0.78rem; color: #AFA9EC; margin: 2px 0; line-height: 1.4; }
+  .knop { padding: 10px 16px; border-radius: 999px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 0.95rem; cursor: pointer; }
+  .knop.aan { background: #FAC775; color: #412402; border-color: #FAC775; }
+  .onder { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .onder .breed { flex: 1; }
+  #afmelden { margin-top: 28px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#412402" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div>
-  <h1>Ons huis</h1>
-  <p class="sub">Voorraad, menu, boodschappen</p>
   <section id="aanmelden">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#412402" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div>
+    <h1>Ons huis</h1>
+    <p class="sub">Voorraad, menu, boodschappen</p>
     <div id="knop"></div>
-    <p id="melding"></p>
+    <p class="melding" id="melding"></p>
   </section>
-  <section id="welkom" hidden>
-    <p class="groet" id="groet"></p>
-    <p class="weetje" id="weetje"></p>
-    <button id="afmelden">Afmelden</button>
+  <section id="werk" hidden>
+    <div class="kop" id="kop"><p class="groet" id="groet"></p><p class="weetje" id="weetje"></p></div>
+    <div class="tabs">
+      <button class="tab aan" id="tab-aanvullen">Aanvullen</button>
+      <button class="tab" id="tab-boodschappen">Boodschappen</button>
+    </div>
+    <p class="melding" id="fout"></p>
+    <div id="aanvullen">
+      <h2>Laatste genomen? Tik het aan.</h2>
+      <div class="tegels" id="tegels"></div>
+      <input class="veld" id="zoek" style="margin-top:12px" placeholder="Iets anders? Zoek een product" autocomplete="off">
+      <div id="resultaten"></div>
+      <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Nog eens tikken haalt de melding weg.</p>
+    </div>
+    <div id="boodschappen" hidden></div>
+    <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
   </section>
 </main>
 <script>
 // Openbaar en niet geheim: client-ID en adres van het script. Geen persoonsgegevens in deze code.
+// Domme app: toont wat in het blad staat en registreert tikken. Logica zit bij Lotte.
 const CLIENT_ID = '170466524261-v4kq4j6pppd0ko00br8lj2iltjqceiq9.apps.googleusercontent.com';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz0MJgMeiifZfQ858Ok4vKGGkz-L19hy7kxWG_aFOUNP_NTpfFY5SrHrxBNDSWyi1NYuA/exec';
-let token = null;
+const AFDELINGEN = ['groenten en aardappelen', 'fruit', 'vlees', 'vis', 'soep, sauzen, kruiden, olie', 'charcuterie', 'kaas', 'ontbijtgranen, beleg', 'vegetarisch, vegan, plantaardig', 'zuivel, eieren', 'bakkerij', 'glutenvrij', 'aperitief, hapjes, chips en snacks', 'pasta, rijst, wereldkeuken', 'koek, snoep, chocolade', 'tussendoortjes', 'diepvries', 'koffie, thee', 'frisdrank, sappen, water', 'gezondheid en sport', 'bier, wijn, aperitieven', 'verzorging en hygiëne', 'huishouden', 'keuken, tafelen, vrije tijd'];
+const KEUZES = [['besteld', '✅', 'besteld'], ['in huis', '🏠', 'nog in huis'], ['niet beschikbaar', '⛔', 'niet beschikbaar']];
 const GROETEN = ['Hoi {n}! Fijn dat je er bent! 🎉', 'Dag {n}! Wat eten we vandaag? 🍽️', 'Hey {n}! Goed je te zien! 👋', 'Welkom thuis, {n}! 🏠', 'Hallo {n}! Klaar voor een lekkere week? ✨'];
 const WEETJES = [
   'Brood blijft langer vers in de diepvries dan in de koelkast.',
@@ -63,35 +106,264 @@ const WEETJES = [
 ];
 const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen in het geheugen, niet bewaard op het toestel
 
+let token = null, voornaam = '', tab = 'aanvullen', P = [], L = [], W = [], extraOpen = false;
+const $ = id => document.getElementById(id);
+const laag = s => String(s == null ? '' : s).toLowerCase().trim();
+const leeg = s => String(s == null ? '' : s).trim() === '';
+function el(tag, cls, tekst) { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; }
+
+// ---------- aanmelden ----------
 function start() {
   google.accounts.id.initialize({ client_id: CLIENT_ID, callback: aangemeld, auto_select: true });
-  google.accounts.id.renderButton(document.getElementById('knop'), { theme: 'outline', size: 'large', shape: 'pill', locale: 'nl', text: 'signin_with' });
+  google.accounts.id.renderButton($('knop'), { theme: 'outline', size: 'large', shape: 'pill', locale: 'nl', text: 'signin_with' });
   google.accounts.id.prompt();
 }
 
 async function aangemeld(r) {
   token = r.credential;
-  toon('');
+  $('melding').textContent = '';
   try {
-    const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ actie: 'wie', token }) });
-    const d = await a.json();
-    if (d.ok) {
-      document.getElementById('groet').textContent = kies(GROETEN).replace('{n}', d.voornaam);
-      document.getElementById('weetje').textContent = '💡 ' + kies(WEETJES);
-      document.getElementById('aanmelden').hidden = true;
-      document.getElementById('welkom').hidden = false;
-    } else { token = null; toon('Geen toegang.'); }
-  } catch (e) { token = null; toon('Er ging iets mis. Probeer opnieuw.'); }
+    const d = await vraag({ actie: 'wie' });
+    voornaam = d.voornaam;
+    $('groet').textContent = kies(GROETEN).replace('{n}', d.voornaam);
+    $('weetje').textContent = '💡 ' + kies(WEETJES);
+    $('aanmelden').hidden = true;
+    $('werk').hidden = false;
+    laad();
+  } catch (e) { if (e.message !== 'toegang') { token = null; $('melding').textContent = 'Er ging iets mis. Probeer opnieuw.'; } }
 }
 
-function toon(tekst) { document.getElementById('melding').textContent = tekst; }
-
-document.getElementById('afmelden').onclick = () => {
+function opnieuwAanmelden(tekst) {
   token = null;
-  google.accounts.id.disableAutoSelect();
-  document.getElementById('welkom').hidden = true;
-  document.getElementById('aanmelden').hidden = false;
-};
+  $('werk').hidden = true;
+  $('aanmelden').hidden = false;
+  $('melding').textContent = tekst;
+  try { google.accounts.id.prompt(); } catch (e) {}
+}
+
+$('afmelden').onclick = () => { google.accounts.id.disableAutoSelect(); opnieuwAanmelden(''); };
+
+// ---------- praten met de poortwachter ----------
+async function vraag(body) {
+  if (!token) throw new Error('toegang');
+  body.token = token;
+  const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+  const d = await a.json();
+  if (!d.ok && d.fout === 'geen toegang') { opnieuwAanmelden(voornaam ? 'Meld je opnieuw aan.' : 'Geen toegang.'); throw new Error('toegang'); }
+  if (!d.ok) throw new Error(d.fout || 'fout');
+  return d;
+}
+
+function objecten(rijen) {
+  if (!rijen || !rijen.length) return [];
+  const kop = rijen[0].map(laag);
+  return rijen.slice(1).map((r, i) => { const o = { _rij: i + 2 }; kop.forEach((k, j) => { if (k) o[k] = r[j]; }); return o; })
+    .filter(o => Object.keys(o).some(k => k !== '_rij' && !leeg(o[k])));
+}
+
+async function laad() {
+  try {
+    const [p, l, w] = await Promise.all(['producten', 'lijst', 'week'].map(t => vraag({ actie: 'lees', tab: t })));
+    P = objecten(p.rijen); L = objecten(l.rijen); W = objecten(w.rijen);
+    toon();
+  } catch (e) { if (e.message !== 'toegang') fout('Laden lukte niet. Probeer opnieuw.'); }
+}
+
+let foutKlok;
+function fout(tekst) { $('fout').textContent = tekst; clearTimeout(foutKlok); foutKlok = setTimeout(() => { $('fout').textContent = ''; }, 5000); }
+function mislukt(e) { if (e.message !== 'toegang') fout('Niet opgeslagen. Probeer opnieuw.'); }
+
+// ---------- datums en weken ----------
+function sleutel(w) {                                   // '2026-12-19' of '19/12/2026' → '2026-12-19'
+  const s = String(w || '').trim(); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  return s;
+}
+function datum(w) {
+  const k = sleutel(w).match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!k) return String(w || '');
+  const d = new Date(Number(k[1]), Number(k[2]) - 1, Number(k[3]));
+  return ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1);
+}
+function tijdKort(t) { const m = String(t || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/); if (!m) return ''; const n = new Date();
+  return (Number(m[1]) === n.getFullYear() && Number(m[2]) === n.getMonth() + 1 && Number(m[3]) === n.getDate()) ? m[4] : Number(m[3]) + '/' + Number(m[2]); }
+function huidigeWeek() { const w = W.filter(x => !leeg(x.week)).sort((a, b) => sleutel(a.week).localeCompare(sleutel(b.week))); return w.length ? w[w.length - 1] : null; }
+const zelfdeWeek = (a, b) => !leeg(a) && !leeg(b) && sleutel(a) === sleutel(b);
+const isOpen = r => ['', 'te bestellen'].includes(laag(r.status));
+const afdIndex = a => { const i = AFDELINGEN.indexOf(laag(a)); return i < 0 ? 999 : i; };
+
+// Regels van de huidige bestelling: met de week van nu, of nog zonder week (meldingen, nog open).
+function lijstRijen(hw) { return L.filter(r => laag(r.status) !== 'ingetrokken' && ((hw && zelfdeWeek(r.week, hw.week)) || (leeg(r.week) && isOpen(r)))); }
+function opLijst(naam) { const hw = huidigeWeek(); return L.find(r => laag(r.product) === laag(naam) && isOpen(r) && (leeg(r.week) || (hw && zelfdeWeek(r.week, hw.week)))); }
+
+// ---------- schermen ----------
+function toon() {
+  $('tab-aanvullen').className = 'tab' + (tab === 'aanvullen' ? ' aan' : '');
+  $('tab-boodschappen').className = 'tab' + (tab === 'boodschappen' ? ' aan' : '');
+  $('aanvullen').hidden = tab !== 'aanvullen';
+  $('boodschappen').hidden = tab !== 'boodschappen';
+  $('kop').hidden = tab !== 'aanvullen';                 // groet en weetje alleen op het startscherm, niet op werkschermen
+  if (tab === 'aanvullen') toonAanvullen(); else toonBoodschappen();
+}
+$('tab-aanvullen').onclick = () => { tab = 'aanvullen'; toon(); laad(); };
+$('tab-boodschappen').onclick = () => { tab = 'boodschappen'; toon(); laad(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token) laad(); });
+
+// Aanvullen: tegels + zoeken
+function toonAanvullen() {
+  const vak = $('tegels'); vak.replaceChildren();
+  P.filter(p => laag(p.tegel) === 'ja').slice(0, 12).forEach(p => vak.appendChild(tegel(p.naam)));
+  zoekResultaten();
+}
+function tegel(naam) {
+  const r = opLijst(naam), b = el('button', 'tegel' + (r ? ' op' : ''), naam);
+  if (r) b.appendChild(el('small', null, laag(r.bron) === 'signaal' ? 'op de lijst · ' + (r.door || '') + ' ' + tijdKort(r.tijd) : 'staat al op de lijst'));
+  b.onclick = () => meld(naam);
+  return b;
+}
+async function meld(naam) {
+  const r = opLijst(naam);
+  if (r && laag(r.bron) !== 'signaal') { fout(naam + ' staat al op de lijst.'); return; }
+  if (r) {                                               // nog eens tikken: melding intrekken
+    const oud = r.status; r.status = 'ingetrokken'; toon();
+    try { await vraag({ actie: 'wijzig', tab: 'lijst', rij: r._rij, kolom: 'status', waarde: 'ingetrokken' }); } catch (e) { r.status = oud; toon(); mislukt(e); }
+    return;
+  }
+  const p = P.find(x => laag(x.naam) === laag(naam));
+  const nieuw = { week: '', afdeling: p ? p.afdeling : '', product: p ? p.naam : naam, voor: '', bron: 'signaal', gevraagd: '1', besteld_aantal: '', status: 'te bestellen', label: '' };
+  const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: '' }, nieuw); L.push(lokaal); toon();
+  try { const d = await vraag({ actie: 'voegtoe', tab: 'lijst', rij: nieuw }); lokaal._rij = d.rij; }
+  catch (e) { L.splice(L.indexOf(lokaal), 1); toon(); mislukt(e); }
+}
+$('zoek').oninput = zoekResultaten;
+function zoekResultaten() {
+  const vak = $('resultaten'); vak.replaceChildren();
+  const q = $('zoek').value.trim(); if (q.length < 2) return;
+  const gevonden = P.filter(p => laag(p.naam).includes(laag(q))).slice(0, 8);
+  gevonden.forEach(p => {
+    const r = opLijst(p.naam), rij = el('div', 'rij');
+    const n = el('div', 'naam', p.naam); n.appendChild(el('div', 'voor', r ? 'staat op de lijst' : p.afdeling)); rij.appendChild(n);
+    const b = el('button', 'k' + (r ? ' aan' : ''), r ? '✓' : '+'); b.setAttribute('aria-label', 'op de lijst'); b.onclick = () => meld(p.naam); rij.appendChild(b);
+    vak.appendChild(rij);
+  });
+  if (!gevonden.some(p => laag(p.naam) === laag(q))) {
+    const rij = el('div', 'rij'), b = el('button', 'knop', '+ "' + q.slice(0, 60) + '" op de lijst zetten');
+    b.onclick = () => { meld(q.slice(0, 60)); $('zoek').value = ''; zoekResultaten(); };
+    if (!gevonden.length) rij.appendChild(el('div', 'naam', 'Geen product gevonden.'));
+    rij.appendChild(b); vak.appendChild(rij);
+  }
+}
+
+// Boodschappen
+function toonBoodschappen() {
+  const vak = $('boodschappen'); vak.replaceChildren();
+  const hw = huidigeWeek(), rijen = lijstRijen(hw);
+  if (hw && ['besteld', 'geleverd'].includes(laag(hw.stap))) { toonLevering(vak, hw); return; }
+  const open = rijen.filter(isOpen).length;
+  const kop = el('div', 'titelrij'); kop.appendChild(el('h2', null, 'Boodschappenlijst' + (hw ? ', week van ' + datum(hw.week) : '')));
+  kop.appendChild(el('span', 'teller', 'nog ' + open + ' van ' + rijen.length)); vak.appendChild(kop);
+  if (hw && !leeg(hw.boodschappendag)) vak.appendChild(el('p', 'uitleg', 'Boodschappen: ' + datum(hw.boodschappendag)));
+  vak.appendChild(el('p', 'uitleg', 'aantal · ✅ besteld · 🏠 nog in huis · ⛔ niet beschikbaar'));
+  vak.appendChild(el('p', 'uitleg', '🏠 naast de naam = volgens Lotte in huis · ❄️ = invriezen'));
+  if (!hw) vak.appendChild(el('p', 'uitleg', 'Lotte heeft de lijst van deze week nog niet klaargezet. Meldingen staan er al op.'));
+  let afd = null;
+  rijen.slice().sort((a, b) => afdIndex(a.afdeling) - afdIndex(b.afdeling) || laag(a.product).localeCompare(laag(b.product))).forEach(r => {
+    const naamAfd = afdIndex(r.afdeling) === 999 ? 'overig' : laag(r.afdeling);
+    if (naamAfd !== afd) { afd = naamAfd; vak.appendChild(el('div', 'afd', afd)); }
+    vak.appendChild(regel(r));
+  });
+  const onder = el('div', 'onder');
+  const extra = el('button', 'knop', '+ extra'); extra.onclick = () => { extraOpen = !extraOpen; toon(); }; onder.appendChild(extra);
+  const af = el('button', 'knop breed' + (open === 0 && rijen.length ? ' aan' : ''), 'Bestelling afgesloten'); af.onclick = () => afsluiten(hw, open); onder.appendChild(af);
+  vak.appendChild(onder);
+  if (extraOpen) vak.appendChild(extraFormulier(hw));
+}
+function regel(r) {
+  const s = laag(r.status), rij = el('div', 'rij' + (s === 'niet beschikbaar' ? ' weg' : (isOpen(r) ? '' : ' klaar')));
+  const n = el('div', 'naam', r.product + (leeg(r.label) ? '' : ' ' + r.label));
+  const sub = [laag(r.bron) === 'wekelijks' ? 'wekelijks' : '', laag(r.bron) === 'signaal' ? 'gemeld' + (r.door ? ' door ' + r.door : '') : '', laag(r.bron) === 'extra' ? 'extra' : '', String(r.voor || '').trim()].filter(x => x).join(' · ');
+  if (sub) n.appendChild(el('div', 'voor', sub));
+  rij.appendChild(n);
+  const q = el('input', 'k'); q.type = 'text'; q.setAttribute('inputmode', 'numeric'); q.setAttribute('aria-label', 'aantal'); q.maxLength = 3;
+  const gevraagd = String(r.gevraagd || '').trim(), besteld = String(r.besteld_aantal || '').trim();
+  q.value = besteld || gevraagd;
+  if (besteld && besteld !== gevraagd) q.classList.add('anders');
+  q.onchange = () => zetAantal(r, q.value);
+  rij.appendChild(q);
+  KEUZES.forEach(([waarde, icoon, uitleg]) => {
+    const b = el('button', 'k' + (s === waarde ? ' aan' : ''), icoon); b.setAttribute('aria-label', uitleg);
+    b.onclick = () => zetStatus(r, waarde); rij.appendChild(b);
+  });
+  return rij;
+}
+async function zetStatus(r, waarde, terug = 'te bestellen') {
+  const nieuw = laag(r.status) === waarde ? terug : waarde, oud = r.status, oudeWeek = r.week, hw = huidigeWeek();
+  const weekErbij = hw && leeg(r.week);                  // melding zonder week: eerst de week, dan de status
+  r.status = nieuw; if (weekErbij) r.week = hw.week; toon();
+  try {
+    if (weekErbij) await vraag({ actie: 'wijzig', tab: 'lijst', rij: r._rij, kolom: 'week', waarde: sleutel(hw.week) });
+    await vraag({ actie: 'wijzig', tab: 'lijst', rij: r._rij, kolom: 'status', waarde: nieuw });
+  } catch (e) { r.status = oud; r.week = oudeWeek; toon(); mislukt(e); }
+}
+async function zetAantal(r, tekst) {
+  let v = String(tekst).replace(/\D/g, '').slice(0, 3);
+  const gevraagd = String(r.gevraagd || '').trim();
+  if (v === '' || v === gevraagd) v = '';                // leeg of gelijk = wat Lotte vroeg
+  const oud = String(r.besteld_aantal || '').trim();
+  if (v === oud) { toon(); return; }
+  r.besteld_aantal = v; toon();
+  try { await vraag({ actie: 'wijzig', tab: 'lijst', rij: r._rij, kolom: 'besteld_aantal', waarde: v }); }
+  catch (e) { r.besteld_aantal = oud; toon(); mislukt(e); }
+}
+function extraFormulier(hw) {
+  const vak = el('div', null); vak.style.marginTop = '12px';
+  const p = el('input', 'veld'); p.placeholder = 'Product, bv. koffie in promo'; p.maxLength = 60;
+  const a = el('input', 'veld'); a.value = '1'; a.setAttribute('inputmode', 'numeric'); a.maxLength = 3; a.style.marginTop = '8px'; a.setAttribute('aria-label', 'aantal');
+  const f = el('p', 'melding');
+  const b = el('button', 'knop aan', 'Toevoegen als besteld'); b.style.marginTop = '8px';
+  p.oninput = () => { f.textContent = ''; };
+  b.onclick = async () => {
+    const naam = p.value.trim(), n = a.value.replace(/\D/g, '') || '1';
+    if (!naam) { f.textContent = 'Typ eerst een product.'; return; }
+    const gekend = P.find(x => laag(x.naam) === laag(naam));
+    const nieuw = { week: hw ? sleutel(hw.week) : '', afdeling: gekend ? gekend.afdeling : '', product: gekend ? gekend.naam : naam, voor: '', bron: 'extra', gevraagd: n, besteld_aantal: '', status: 'besteld', label: '' };
+    const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: '' }, nieuw); L.push(lokaal); extraOpen = false; toon();
+    try { const d = await vraag({ actie: 'voegtoe', tab: 'lijst', rij: nieuw }); lokaal._rij = d.rij; }
+    catch (e) { L.splice(L.indexOf(lokaal), 1); toon(); mislukt(e); }
+  };
+  vak.append(p, a, b, f);
+  return vak;
+}
+async function afsluiten(hw, open) {
+  if (!hw) { fout('Er is nog geen week klaargezet door Lotte.'); return; }
+  if (open > 0) { fout('Nog ' + open + ' regel' + (open === 1 ? '' : 's') + ' zonder keuze.'); return; }
+  await zetStap(hw, 'besteld');
+}
+async function zetStap(hw, stap) {
+  const oud = hw.stap; hw.stap = stap; toon();
+  try { await vraag({ actie: 'wijzig', tab: 'week', rij: hw._rij, kolom: 'stap', waarde: stap }); } catch (e) { hw.stap = oud; toon(); mislukt(e); }
+}
+
+// Na "Bestelling afgesloten": alleen aanduiden wat niet geleverd is.
+function toonLevering(vak, hw) {
+  vak.appendChild(el('h2', null, 'Controle levering, week van ' + datum(hw.week)));
+  vak.appendChild(el('p', 'uitleg', 'Duid alleen aan wat níet geleverd is (🚫). De rest telt als geleverd.'));
+  const rijen = L.filter(r => zelfdeWeek(r.week, hw.week) && ['besteld', 'niet geleverd'].includes(laag(r.status)))
+    .sort((a, b) => afdIndex(a.afdeling) - afdIndex(b.afdeling) || laag(a.product).localeCompare(laag(b.product)));
+  rijen.forEach(r => {
+    const niet = laag(r.status) === 'niet geleverd', rij = el('div', 'rij' + (niet ? ' weg' : ''));
+    const g = String(r.besteld_aantal || '').trim() || String(r.gevraagd || '').trim();
+    rij.appendChild(el('div', 'naam', r.product + (g ? '  ×' + g : '')));
+    const b = el('button', 'k' + (niet ? ' aan' : ''), '🚫'); b.setAttribute('aria-label', 'niet geleverd');
+    b.onclick = () => zetStatus(r, 'niet geleverd', 'besteld'); rij.appendChild(b);
+    vak.appendChild(rij);
+  });
+  const nieuw = L.filter(r => leeg(r.week) && isOpen(r)).length;
+  if (nieuw) vak.appendChild(el('p', 'uitleg', nieuw + ' nieuwe melding' + (nieuw === 1 ? '' : 'en') + ' voor de volgende bestelling.'));
+  const terug = el('button', 'knop', 'Toch nog iets wijzigen aan de bestelling'); terug.style.marginTop = '14px';
+  terug.onclick = () => zetStap(hw, 'lijst klaar'); vak.appendChild(terug);
+}
 </script>
 </body>
 </html>
