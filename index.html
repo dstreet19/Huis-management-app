@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#26215C">
 <meta name="apple-mobile-web-app-title" content="Ons huis">
-<script src="https://accounts.google.com/gsi/client" async defer onload="start()"></script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="window.start && start()"></script>
 <style>
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; min-height: 100vh; background: #26215C; color: #EEEDFE; }
   main { margin: 0 auto; padding: 18px 14px 40px; max-width: 440px; }
@@ -23,8 +23,8 @@
   .kop { background: #3C3489; border-radius: 16px; padding: 12px 14px; }
   .groet { color: #FAEEDA; font-size: 1.1rem; margin: 0; }
   .weetje { color: #FAC775; font-size: 0.85rem; margin: 4px 0 0; line-height: 1.4; }
-  .tabs { display: flex; gap: 8px; margin: 14px 0 4px; }
-  .tab { flex: 1; padding: 9px; border-radius: 999px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 0.95rem; cursor: pointer; }
+  .tabs { display: flex; gap: 6px; margin: 14px 0 4px; }
+  .tab { flex: 1; padding: 9px 2px; border-radius: 999px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 0.8rem; cursor: pointer; }
   .tab.aan { background: #FAC775; color: #412402; border-color: #FAC775; }
   h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.3rem; margin: 6px 0 8px; }
   .titelrij { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -56,7 +56,6 @@
   .onder .breed { flex: 1; }
   #afmelden { margin-top: 28px; }
   /* plakje 2a: weekmenu, Vandaag, recepten (alleen opmaak) */
-  .tabs { gap: 6px; } .tabs .tab { padding: 9px 2px; font-size: 0.8rem; }
   main.breed { max-width: 920px; }
   .status { background: #3C3489; border: 1.5px solid #FAC775; border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; }
   .status b { color: #FAC775; font-weight: 600; }
@@ -84,6 +83,10 @@
   .gang span { color: #AFA9EC; font-size: 0.85rem; }
   .lotte b { color: #FAC775; } .lotte ul { margin: 4px 0 0; padding-left: 18px; } .lotte li { margin: 2px 0; }
   .keuzes:not(:empty) { border: 1px dashed #FAC775; border-radius: 12px; padding: 0 10px 6px; margin: 6px 0; }
+  .ruim { margin-top: 8px; } .ruim2 { margin-top: 12px; } .vol { width: 100%; }
+  .kort { padding: 7px 10px; } .opm { margin-top: 6px; font-size: 0.9rem; }
+  .naast { display: flex; gap: 6px; margin-top: 6px; } .hoeveel { width: 30%; flex: none; }
+  .rij.keuze { cursor: pointer; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -112,7 +115,7 @@
     <div id="aanvullen" hidden>
       <h2>Laatste genomen? Tik het aan.</h2>
       <div class="tegels" id="tegels"></div>
-      <input class="veld" id="zoek" style="margin-top:12px" placeholder="Iets anders? Zoek een product" autocomplete="off">
+      <input class="veld ruim2" id="zoek" placeholder="Iets anders? Zoek een product" autocomplete="off">
       <div id="resultaten"></div>
       <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Weghalen: 2 keer tikken.</p>
       <div id="deze-week"></div>
@@ -146,13 +149,22 @@ const WEETJES = [
 ];
 const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen in het geheugen, niet bewaard op het toestel
 
-let bezig = 0, herladen = false, schrijfNr = 0;                          // tikken onderweg: niet herladen (anders even oude toestand)
+let bezig = 0, herladen = false, schrijfNr = 0, naAanmelding = '';                          // tikken onderweg: niet herladen (anders even oude toestand)
 let token = null, voornaam = '', ouder = false, tab = 'vandaag', P = [], L = [], W = [], M = [], G = [], extraOpen = false, bevestig = '', bevestigKlok;
 let welkeWeek = 0, open2a = '', receptNaam = null, receptTerug = 'vandaag', bewerk = null;   // alleen schermtoestand
 const $ = id => document.getElementById(id);
 const laag = s => String(s == null ? '' : s).toLowerCase().trim();
 const leeg = s => String(s == null ? '' : s).trim() === '';
 function el(tag, cls, tekst) { const e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; }
+// Eén keuzelijstje voor alle zoekvelden: vanaf 2 letters, hoogstens 8 keuzes, tik op de regel = kiezen. bron: [{ naam, sub, teken, aan }]
+function keuzelijst(vak, q, bron, kies) {
+  vak.replaceChildren(); q = laag(q); if (q.length < 2) return [];
+  const gevonden = bron.filter(x => laag(x.naam).includes(q)).slice(0, 8);
+  gevonden.forEach(x => { const rij = el('div', 'rij keuze'), n = el('div', 'naam', x.naam); if (x.sub) n.appendChild(el('div', 'voor', x.sub)); rij.appendChild(n);
+    const b = el('button', 'k' + (x.aan ? ' aan' : ''), x.teken || '+'); b.setAttribute('aria-label', 'kies ' + x.naam); rij.appendChild(b);
+    rij.onclick = () => kies(x.naam); vak.appendChild(rij); });
+  return gevonden;
+}
 
 // ---------- aanmelden ----------
 function start() {
@@ -173,6 +185,7 @@ async function aangemeld(r) {
     $('aanmelden').hidden = true;
     $('werk').hidden = false;
     laad();
+    if (naAanmelding) { fout(naAanmelding, 12000); naAanmelding = ''; }   // M2: zeggen dat de laatste tik niet bewaard is
   } catch (e) { if (e.message !== 'toegang') { token = null; $('melding').textContent = 'Er ging iets mis. Probeer opnieuw.'; } }
 }
 
@@ -194,7 +207,8 @@ async function vraag(body) {
   if (schrijft) { bezig++; schrijfNr++; }
   let d;
   try {
-    const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+    const stop = new AbortController(), klok = setTimeout(() => stop.abort(), 30000);   // M3: blad hangt? na 30 s opgeven
+    const a = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: stop.signal }).finally(() => clearTimeout(klok));
     d = await a.json();
     net('');
   } catch (e) {
@@ -203,7 +217,9 @@ async function vraag(body) {
   } finally {
     if (schrijft && --bezig === 0 && herladen) { herladen = false; setTimeout(laad, 0); }
   }
-  if (!d.ok && d.fout === 'geen toegang') { opnieuwAanmelden(voornaam ? 'Meld je opnieuw aan.' : 'Geen toegang.'); throw new Error('toegang'); }
+  if (!d.ok && d.fout === 'geen toegang') {
+    if (voornaam && schrijft) naAanmelding = 'Je aanmelding was verlopen: je laatste tik is niet bewaard. Tik opnieuw.';
+    opnieuwAanmelden(voornaam ? 'Meld je opnieuw aan.' : 'Geen toegang.'); throw new Error('toegang'); }
   if (!d.ok) throw new Error(d.fout || 'fout');
   return d;
 }
@@ -222,12 +238,13 @@ async function laad() {
     const [p, l, w, m, g] = await Promise.all(['producten', 'lijst', 'week', 'weekmenu', 'gerechten'].map(t => vraag({ actie: 'lees', tab: t })));
     if (nr !== schrijfNr) { if (bezig) herladen = true; else setTimeout(laad, 0); return; }   // tik tijdens het lezen: oude toestand weggooien, opnieuw lezen
     P = objecten(p.rijen); L = objecten(l.rijen); W = objecten(w.rijen); M = objecten(m.rijen); G = objecten(g.rijen);
-    toon();
+    if (!formulierOpen()) toon();                        // M1: niet hertekenen tijdens invullen, anders is de getypte tekst weg
   } catch (e) { if (e.message !== 'toegang' && e.message !== 'net') fout('Laden lukte niet. Probeer opnieuw.'); }
 }
 
+const formulierOpen = () => (tab === 'recept' && !!bewerk) || (tab === 'boodschappen' && extraOpen) || (tab === 'weekmenu' && open2a !== '');
 let foutKlok;
-function fout(tekst) { $('fout').textContent = tekst; clearTimeout(foutKlok); foutKlok = setTimeout(() => { $('fout').textContent = ''; }, 5000); }
+function fout(tekst, ms = 5000) { $('fout').textContent = tekst; clearTimeout(foutKlok); foutKlok = setTimeout(() => { $('fout').textContent = ''; }, ms); }
 function mislukt(e) { if (e.message !== 'toegang' && e.message !== 'net') fout('Niet opgeslagen. Probeer opnieuw.'); }
 function net(tekst) { const b = $('net'); b.textContent = tekst; b.hidden = !tekst; }
 window.addEventListener('offline', () => net('Geen internet. Wat je nu tikt, wordt niet bewaard.'));
@@ -269,7 +286,7 @@ function toon() {
   document.querySelector('main').classList.toggle('breed', tab === 'weekmenu');
   ({ vandaag: toonVandaag, weekmenu: toonWeekmenu, aanvullen: toonAanvullen, boodschappen: toonBoodschappen, recept: toonRecept })[tab]();
 }
-TABS.forEach(t => { $('tab-' + t).onclick = () => { tab = t; open2a = ''; bewerk = null; toon(); laad(); }; });
+TABS.forEach(t => { $('tab-' + t).onclick = () => { tab = t; open2a = ''; bewerk = null; melding2a = null; toon(); laad(); }; });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token) laad(); });
 
 // Aanvullen: tegels + zoeken
@@ -302,10 +319,7 @@ function tegel(naam) {
 async function meld(naam) {
   const r = opLijst(naam);
   if (r && (laag(r.bron) !== 'signaal' || !isOpen(r))) { fout(naam + ' staat al op de lijst van deze week' + (isOpen(r) ? '.' : ' (' + (STATUSTEKST[laag(r.status)] || '') + ').')); return; }
-  if (r && bevestig !== laag(naam)) {                     // weghalen vraagt 2 tikken binnen 4 s (touchscreens)
-    bevestig = laag(naam); clearTimeout(bevestigKlok); bevestigKlok = setTimeout(() => { bevestig = ''; toon(); }, 4000); toon(); return;
-  }
-  bevestig = ''; clearTimeout(bevestigKlok);
+  if (r && !tweeTikken(laag(naam))) return;              // weghalen vraagt 2 tikken
   if (r) {                                               // bevestigd: melding intrekken
     const oud = r.status; r.status = 'ingetrokken'; toon();
     try { await vraag({ actie: 'wijzig', tab: 'lijst', rij: r._rij, kolom: 'status', waarde: 'ingetrokken' }); } catch (e) { r.status = oud; toon(); mislukt(e); }
@@ -320,16 +334,10 @@ async function meld(naam) {
 function nu() { const d = new Date(), t = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + t(d.getMonth() + 1) + '-' + t(d.getDate()) + ' ' + t(d.getHours()) + ':' + t(d.getMinutes()); }
 $('zoek').oninput = zoekResultaten;
 function zoekResultaten() {
-  const vak = $('resultaten'); vak.replaceChildren();
-  const q = $('zoek').value.trim(); if (q.length < 2) return;
-  const gevonden = P.filter(p => laag(p.naam).includes(laag(q))).slice(0, 8);
-  gevonden.forEach(p => {
-    const r = opLijst(p.naam), rij = el('div', 'rij');
-    const n = el('div', 'naam', p.naam); n.appendChild(el('div', 'voor', r ? (bevestig === laag(p.naam) ? 'nog eens tikken = weghalen' : 'staat op de lijst') : p.afdeling)); rij.appendChild(n);
-    const b = el('button', 'k' + (r ? ' aan' : ''), r ? '✓' : '+'); b.setAttribute('aria-label', 'op de lijst'); b.onclick = () => meld(p.naam); rij.appendChild(b);
-    vak.appendChild(rij);
-  });
-  if (!gevonden.some(p => laag(p.naam) === laag(q))) {
+  const vak = $('resultaten'), q = $('zoek').value.trim();
+  const gevonden = keuzelijst(vak, q, P.map(p => { const r = opLijst(p.naam);
+    return { naam: p.naam, sub: r ? (bevestig === laag(p.naam) ? 'nog eens tikken = weghalen' : 'staat op de lijst') : p.afdeling, teken: r ? '✓' : '+', aan: !!r }; }), meld);
+  if (q.length >= 2 && !gevonden.some(p => laag(p.naam) === laag(q))) {
     const rij = el('div', 'rij'), b = el('button', 'knop', '+ "' + q.slice(0, 60) + '" op de lijst zetten');
     b.onclick = () => { meld(q.slice(0, 60)); $('zoek').value = ''; zoekResultaten(); };
     if (!gevonden.length) rij.appendChild(el('div', 'naam', 'Geen product gevonden.'));
@@ -400,18 +408,13 @@ async function zetAantal(r, tekst) {
   catch (e) { r.besteld_aantal = oud; toon(); mislukt(e); }
 }
 function extraFormulier(hw) {
-  const vak = el('div', null); vak.style.marginTop = '12px';
+  const vak = el('div', 'ruim2');
   const p = el('input', 'veld'); p.placeholder = 'Product, bv. koffie in promo'; p.maxLength = 60; p.autocomplete = 'off';
-  const keuzes = el('div');                                // suggesties uit de productenlijst, zelfde lijstje als bij zoeken
-  const toonKeuzes = () => { keuzes.replaceChildren(); const q = p.value.trim(); if (q.length < 2) return;
-    P.filter(x => laag(x.naam).includes(laag(q)) && laag(x.naam) !== laag(q)).slice(0, 6).forEach(x => {
-      const rij = el('div', 'rij'); const n = el('div', 'naam', x.naam); n.appendChild(el('div', 'voor', x.afdeling)); rij.appendChild(n);
-      const k = el('button', 'k', '+'); k.setAttribute('aria-label', 'kies ' + x.naam); rij.appendChild(k);
-      rij.style.cursor = 'pointer'; rij.onclick = () => { p.value = x.naam; toonKeuzes(); a.focus(); a.select(); };
-      keuzes.appendChild(rij); }); };
-  const a = el('input', 'veld'); a.value = '1'; a.setAttribute('inputmode', 'numeric'); a.maxLength = 3; a.style.marginTop = '8px'; a.setAttribute('aria-label', 'aantal');
+  const keuzes = el('div');                                // suggesties uit de productenlijst (zelfde keuzelijstje overal)
+  const toonKeuzes = () => keuzelijst(keuzes, p.value, P.map(x => ({ naam: x.naam, sub: x.afdeling })), naam => { p.value = naam; keuzes.replaceChildren(); a.focus(); a.select(); });
+  const a = el('input', 'veld ruim'); a.value = '1'; a.setAttribute('inputmode', 'numeric'); a.maxLength = 3; a.setAttribute('aria-label', 'aantal');
   const f = el('p', 'melding');
-  const b = el('button', 'knop aan', 'Toevoegen als besteld'); b.style.marginTop = '8px';
+  const b = el('button', 'knop aan ruim', 'Toevoegen als besteld');
   p.oninput = () => { f.textContent = ''; toonKeuzes(); };
   b.onclick = async () => {
     const naam = p.value.trim(), n = a.value.replace(/\D/g, '') || '1';
@@ -451,9 +454,9 @@ function toonLevering(vak, hw) {
   });
   const nieuw = L.filter(r => leeg(r.week) && isOpen(r)).length;
   if (nieuw) vak.appendChild(el('p', 'uitleg', nieuw + ' nieuwe melding' + (nieuw === 1 ? '' : 'en') + ' voor de volgende bestelling.'));
-  const klaar = el('button', 'knop aan', 'Levering gecontroleerd'); klaar.style.marginTop = '14px'; klaar.style.width = '100%';
+  const klaar = el('button', 'knop aan vol ruim2', 'Levering gecontroleerd');
   klaar.onclick = () => zetStap(hw, 'geleverd'); vak.appendChild(klaar);
-  const terug = el('button', 'knop', 'Toch nog iets wijzigen aan de bestelling'); terug.style.marginTop = '10px';
+  const terug = el('button', 'knop ruim', 'Toch nog iets wijzigen aan de bestelling');
   terug.onclick = () => zetStap(hw, 'lijst klaar'); vak.appendChild(terug);
 }
 
@@ -471,7 +474,7 @@ const STAPTEKST = {                                      // vaste vertaaltabel, 
 };
 const VOOR_LIJST = ['open', 'menu concept', 'menu goedgekeurd'];   // daarna geen wisselknop meer
 const WISSEL_MAG = ['menu concept', 'menu goedgekeurd'];
-let terugY = 0, melding2a = null, bevestig2a = '', bevestig2aKlok;
+let terugY = 0, melding2a = null;
 
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function zaterdag(n) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 1) % 7 + 7 * n); return iso(d); }
@@ -482,12 +485,13 @@ function dagIndex(r) {
 }
 const menuVan = wk => M.filter(r => zelfdeWeek(r.week, wk)).sort((a, b) => dagIndex(a) - dagIndex(b));
 const weekRij = wk => W.find(r => zelfdeWeek(r.week, wk)) || null;
-const kern = n => laag(n).replace(/\s*\(.*\)\s*$/, '');
+const zonderHaakjes = n => String(n == null ? '' : n).replace(/\s*\(.*\)\s*$/, '').trim();   // "Groentesoep (grote pot maken)" → "Groentesoep"
+const kern = n => laag(zonderHaakjes(n));
 const recept = naam => G.find(g => !leeg(naam) && kern(g.gerecht) === kern(naam)) || null;
 function alleGerechten() {                               // huisrecepten + alles wat al op een menu stond, zonder dubbels
   const gezien = new Set(), uit = [];
   [...G.map(g => g.gerecht), ...M.map(x => x.gerecht), ...M.map(x => x.alternatief), ...M.map(x => x.voorgerecht)].forEach(n => {
-    if (leeg(n)) return; const naam = String(n).replace(/\s*\(.*\)\s*$/, '').trim(); if (gezien.has(laag(naam))) return; gezien.add(laag(naam)); uit.push(naam); });
+    if (leeg(n)) return; const naam = zonderHaakjes(n); if (gezien.has(laag(naam))) return; gezien.add(laag(naam)); uit.push(naam); });
   return uit.sort((a, b) => laag(a).localeCompare(laag(b)));
 }
 const dagtype = r => DAGTYPES.find(t => laag(r.dagtype).startsWith(t[0])) || null;
@@ -497,9 +501,9 @@ async function zetCel(tabNaam, r, kolom, waarde) {        // één cel, eerst op
   try { await vraag({ actie: 'wijzig', tab: tabNaam, rij: r._rij, kolom: kolom, waarde: waarde }); return true; }
   catch (e) { r[kolom] = oud; toon(); mislukt(e); laad(); return false; }
 }
-function tweeTikken(sleutelTekst) {                      // zelfde patroon als weghalen in plakje 1
-  if (bevestig2a === sleutelTekst) { bevestig2a = ''; clearTimeout(bevestig2aKlok); return true; }
-  bevestig2a = sleutelTekst; clearTimeout(bevestig2aKlok); bevestig2aKlok = setTimeout(() => { bevestig2a = ''; toon(); }, 4000); toon(); return false;
+function tweeTikken(sleutelTekst) {                      // weghalen en goedkeuren: 2 tikken binnen 4 s (touchscreens)
+  if (bevestig === sleutelTekst) { bevestig = ''; clearTimeout(bevestigKlok); return true; }
+  bevestig = sleutelTekst; clearTimeout(bevestigKlok); bevestigKlok = setTimeout(() => { bevestig = ''; toon(); }, 4000); toon(); return false;
 }
 
 function lotteZegt(tekst) {                              // één punt per regel in de cel
@@ -509,7 +513,7 @@ function lotteZegt(tekst) {                              // één punt per regel
 }
 function gangen(r, vak, tikbaar) {                       // voorgerecht + hoofdgerecht als twee witte regels
   const regel = (label, naam, extra) => { const b = el(tikbaar ? 'button' : 'div', 'gang'); if (label) b.appendChild(el('span', null, label + ' ')); b.appendChild(document.createTextNode(naam + (extra || '')));
-    if (tikbaar) b.onclick = () => openRecept(naam); vak.appendChild(b); };
+    if (tikbaar) b.onclick = () => naarRecept(naam); vak.appendChild(b); };
   if (!leeg(r.voorgerecht)) regel('Voorgerecht', r.voorgerecht);
   if (leeg(r.gerecht)) vak.appendChild(el('div', 'gerecht leeg', 'nog geen gerecht'));
   else regel(leeg(r.voorgerecht) ? '' : 'Hoofdgerecht', r.gerecht, laag(r.status) === 'nieuw' ? ' 🆕' : '');
@@ -540,8 +544,7 @@ function weekBlok(n) {
   if (leeg7.length) { const b = el('button', 'knop klein', 'Alles standaard'); b.onclick = () => allesStandaard(leeg7); blok.appendChild(b); }
   rijen.forEach(r => blok.appendChild(dagBlok(r, wk, stap, rijen)));
   if (ouder && w && stap === 'menu concept') {
-    const k = 'goed' + wk, b = el('button', 'knop aan', bevestig2a === k ? 'Nog eens tikken = goedkeuren' : '✅ Menu goedkeuren');
-    b.style.width = '100%'; b.style.marginTop = '8px';
+    const k = 'goed' + wk, b = el('button', 'knop aan vol ruim', bevestig === k ? 'Nog eens tikken = goedkeuren' : '✅ Menu goedkeuren');
     b.onclick = () => { if (tweeTikken(k)) zetCel('week', w, 'stap', 'menu goedgekeurd'); };
     blok.appendChild(b);
   }
@@ -560,7 +563,7 @@ function dagBlok(r, wk, stap, rijen) {
     b.onclick = () => zetDagtype(r, waarde, stap); types.appendChild(b);
   });
   d.appendChild(types);
-  const o = el('input', 'veld'); o.style.marginTop = '6px'; o.style.padding = '7px 10px'; o.style.fontSize = '0.9rem';
+  const o = el('input', 'veld kort opm');
   o.placeholder = nu2 ? nu2[2] + ': opmerking (bv. wie er niet is)' : 'opmerking'; o.maxLength = 100; o.value = r.opmerking || '';
   o.onchange = () => { if (o.value.trim() !== String(r.opmerking || '').trim()) zetCel('weekmenu', r, 'opmerking', o.value.trim()); };
   d.appendChild(o);
@@ -592,13 +595,9 @@ function wisselPaneel(r, rijen, wk) {
   p.appendChild(el('div', 'label', 'Ander gerecht (kies een huisrecept of typ zelf):'));   // 3. ander gerecht
   const v = el('input', 'veld'); v.maxLength = 60; v.autocomplete = 'off'; v.placeholder = 'Gerecht';
   const keuzes = el('div'), f = el('p', 'uitleg');
-  v.oninput = () => { keuzes.replaceChildren(); const q = v.value.trim(); if (q.length < 1) return;
-    const gekend = [...new Set([...G.map(g => g.gerecht), ...M.map(x => x.gerecht), ...M.map(x => x.alternatief)].filter(x => !leeg(x)).map(x => String(x).trim()))];
-    const lijstje = gekend.filter(n => laag(n).includes(laag(q)) && laag(n) !== laag(q)).slice(0, 6);
-    lijstje.forEach(n => { const rij = el('div', 'rij'); const nm = el('div', 'naam', n); if (!recept(n)) nm.appendChild(el('div', 'voor', 'nog geen recept')); rij.appendChild(nm); rij.appendChild(el('button', 'k', '+')); rij.style.cursor = 'pointer';
-      rij.onclick = () => { v.value = n; keuzes.replaceChildren(); }; keuzes.appendChild(rij); });
-    if (!lijstje.length && q.length >= 2) keuzes.appendChild(el('p', 'uitleg', 'Nog niet gekend: typ verder en tik Opslaan.')); };
-  const ok = el('button', 'knop aan klein', 'Opslaan'); ok.style.marginTop = '6px';
+  v.oninput = () => { const lijstje = keuzelijst(keuzes, v.value, alleGerechten().map(n => ({ naam: n, sub: recept(n) ? '' : 'nog geen recept' })), n => { v.value = n; keuzes.replaceChildren(); });
+    if (!lijstje.length && v.value.trim().length >= 2) keuzes.appendChild(el('p', 'uitleg', 'Nog niet gekend: typ verder en tik Opslaan.')); };
+  const ok = el('button', 'knop aan klein ruim', 'Opslaan');
   ok.onclick = async () => {
     const naam = v.value.trim(); if (!naam) { f.textContent = 'Typ eerst een gerecht.'; return; }
     const gekend = recept(naam); open2a = '';
@@ -607,7 +606,7 @@ function wisselPaneel(r, rijen, wk) {
     if (!leeg(r.alternatief) && !(await zetCel('weekmenu', r, 'alternatief', ''))) return;
     if (laag(r.status) === 'nieuw') await zetCel('weekmenu', r, 'status', '');
   };
-  const dicht = el('button', 'knop klein', 'Sluiten'); dicht.style.marginTop = '6px'; dicht.onclick = () => { open2a = ''; toon(); };
+  const dicht = el('button', 'knop klein ruim', 'Sluiten'); dicht.onclick = () => { open2a = ''; toon(); };
   p.append(v, keuzes, ok, dicht, f);
   return p;
 }
@@ -615,7 +614,7 @@ async function omwisselen(a, b) {                        // gerecht, alternatief
   for (const k of ['gerecht', 'alternatief', 'status']) {
     const va = String(a[k] || ''), vb = String(b[k] || '');
     if (va === vb) continue;
-    if (!(await zetCel('weekmenu', a, k, vb)) || !(await zetCel('weekmenu', b, k, va))) return;
+    if (!(await zetCel('weekmenu', a, k, vb)) || !(await zetCel('weekmenu', b, k, va))) { fout('Wisselen niet helemaal gelukt: kijk het menu na.'); return; }
   }
 }
 
@@ -636,31 +635,31 @@ function toonVandaag() {
   vak.appendChild(el('h2', null, '📖 Recepten'));
   const z = el('input', 'veld'); z.placeholder = 'Zoek een recept (typ een paar letters)'; z.autocomplete = 'off'; z.maxLength = 60;
   const lijst = el('div');
-  const zoek = () => { lijst.replaceChildren(); const q = laag(z.value);
-    if (q.length < 1) return;                                   // lijst pas bij zoeken: Vandaag blijft rustig
-    const gevonden = alleGerechten().filter(n => laag(n).includes(q));
-    if (!gevonden.length) lijst.appendChild(el('p', 'uitleg', 'Niets gevonden. Nieuw gerecht? Tik + Nieuw recept.'));
-    gevonden.slice(0, 10).forEach(naam => { const g = recept(naam), rij = el('div', 'rij'); rij.style.cursor = 'pointer';
-      const n = el('div', 'naam', naam); n.appendChild(el('div', 'voor', !g ? 'nog geen recept' : (laag(g.status) !== 'nagekeken' ? 'recept · nog na te kijken door Lotte' : 'recept')));
-      rij.appendChild(n); rij.appendChild(el('span', 'voor', '›')); rij.onclick = () => openRecept(g ? g.gerecht : naam); lijst.appendChild(rij); }); };
+  const zoek = () => {                                          // lijst pas bij zoeken: Vandaag blijft rustig
+    const gevonden = keuzelijst(lijst, z.value, alleGerechten().map(n => { const g = recept(n);
+      return { naam: n, sub: !g ? 'nog geen recept' : (laag(g.status) !== 'nagekeken' ? 'recept · nog na te kijken door Lotte' : 'recept'), teken: '›' }; }), n => naarRecept(recept(n) ? recept(n).gerecht : n));
+    if (!gevonden.length && z.value.trim().length >= 2) lijst.appendChild(el('p', 'uitleg', 'Niets gevonden. Nieuw gerecht? Tik + Nieuw recept.')); };
   z.oninput = zoek; vak.append(z, lijst); zoek();
-  if (ouder) { const b = el('button', 'knop', '+ Nieuw recept'); b.style.marginTop = '12px'; b.onclick = () => { receptTerug = 'vandaag'; bewerk = { nieuw: true }; tab = 'recept'; toon(); }; vak.appendChild(b); }
+  if (ouder) { const b = el('button', 'knop ruim2', '+ Nieuw recept'); b.onclick = () => naarRecept('', { nieuw: true }); vak.appendChild(b); }
 }
 function receptInhoud(naam, vak) {
   const g = recept(naam);
   if (!g) { vak.appendChild(el('p', 'uitleg', 'Recept volgt.'));
-    if (ouder && !leeg(naam)) { const b = el('button', 'knop klein', '✏️ Recept invullen'); b.onclick = () => { if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; } bewerk = { nieuw: true, concept: { gerecht: String(naam).replace(/\s*\(.*\)\s*$/, '').trim(), ingredienten: '', stappen: '' } }; tab = 'recept'; toon(); window.scrollTo(0, 0); }; vak.appendChild(b); }
+    if (ouder && !leeg(naam)) { const b = el('button', 'knop klein', '✏️ Recept invullen'); b.onclick = () => naarRecept(naam, { nieuw: true, concept: { gerecht: zonderHaakjes(naam), ingredienten: '', stappen: '' } }); vak.appendChild(b); }
     return; }
   if (!leeg(g.ingredienten)) { vak.appendChild(el('div', 'label', 'Ingrediënten (4,5 porties)')); vak.appendChild(el('div', 'tekst', g.ingredienten)); }
   if (!leeg(g.stappen)) { vak.appendChild(el('div', 'label', 'Zo maak je het')); vak.appendChild(el('div', 'tekst', g.stappen)); }
   if (!leeg(g.kooktip)) vak.appendChild(el('p', 'uitleg', '💡 ' + g.kooktip));
   if (leeg(g.ingredienten) && leeg(g.stappen)) vak.appendChild(el('p', 'uitleg', 'Recept volgt.'));
   if (laag(g.status) !== 'nagekeken') vak.appendChild(el('p', 'uitleg', 'Nieuw' + (leeg(g.door) ? '' : ' van ' + g.door) + ': Lotte kijkt het nog na.'));
-  if (ouder && g._rij) { const b = el('button', 'knop klein', '✏️ Aanpassen'); b.onclick = () => { if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; } bewerk = { naam: g.gerecht }; tab = 'recept'; toon(); }; vak.appendChild(b); }
+  if (ouder && g._rij) { const b = el('button', 'knop klein', '✏️ Aanpassen'); b.onclick = () => naarRecept(g.gerecht, { naam: g.gerecht }); vak.appendChild(b); }
 }
 
 // ---------- Recept (lezen of invullen) ----------
-function openRecept(naam) { if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; } receptNaam = naam; bewerk = null; tab = 'recept'; toon(); window.scrollTo(0, 0); }
+function naarRecept(naam, b = null) {                   // recept lezen (b leeg) of invullen; ← terug brengt je naar dezelfde plek
+  if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; }
+  receptNaam = naam; bewerk = b; tab = 'recept'; toon(); window.scrollTo(0, 0);
+}
 function toonRecept() {
   const vak = $('recept'); vak.replaceChildren();
   const terug = el('button', 'knop klein', '← terug'); terug.onclick = () => { bewerk = null; tab = receptTerug; toon(); window.scrollTo(0, terugY); }; vak.appendChild(terug);
@@ -674,15 +673,15 @@ const HOEVEEL = /^\s*(?:(?:\d+(?:[.,]\d+)?|½|¼|een|halve?)\s*(?:g|gr|kg|ml|cl|
 function ingredientenEditor(vak, begin) {
   const items = String(begin || '').split('\n').map(x => x.trim()).filter(x => x).map(x => { const h = x.match(HOEVEEL)[0]; return { h: h.trim(), n: x.slice(h.length).trim() || x }; }), nieuw = new Set();
   const lijst = el('div'), keuzes = el('div', 'keuzes'), teller = el('div', 'voor'), f = el('p', 'uitleg');
-  const rij = el('div'); rij.style.display = 'flex'; rij.style.gap = '6px'; rij.style.marginTop = '6px';
-  const hoeveel = el('input', 'veld'); hoeveel.placeholder = 'hoeveel'; hoeveel.maxLength = 15; hoeveel.style.width = '30%'; hoeveel.autocomplete = 'off';
+  const rij = el('div', 'naast');
+  const hoeveel = el('input', 'veld hoeveel'); hoeveel.placeholder = 'hoeveel'; hoeveel.maxLength = 15; hoeveel.autocomplete = 'off';
   const zoek = el('input', 'veld'); zoek.placeholder = '+ ingrediënt (zoek)'; zoek.maxLength = 60; zoek.autocomplete = 'off'; zoek.setAttribute('enterkeyhint', 'done');
   rij.append(hoeveel, zoek);
   const tekst = () => items.map(x => (x.h + ' ' + x.n).trim()).join('\n');
   const toonLijst = () => { lijst.replaceChildren();
     if (!items.length) lijst.appendChild(el('p', 'uitleg', 'Nog geen ingrediënten.'));
     items.forEach((x, i) => { const r = el('div', 'rij');
-      const h = el('input', 'veld'); h.value = x.h; h.placeholder = 'hoeveel'; h.maxLength = 15; h.style.width = '30%'; h.style.padding = '7px 10px'; h.setAttribute('aria-label', 'hoeveelheid ' + x.n);
+      const h = el('input', 'veld hoeveel kort'); h.value = x.h; h.placeholder = 'hoeveel'; h.maxLength = 15; h.setAttribute('aria-label', 'hoeveelheid ' + x.n);
       h.oninput = () => { x.h = h.value.trim(); teller.textContent = tekst().length + ' / 500 tekens'; }; r.appendChild(h); r.appendChild(el('div', 'naam', x.n));
       const w = el('button', 'k', '✕'); w.setAttribute('aria-label', 'weghalen'); w.onclick = () => { items.splice(i, 1); toonLijst(); }; r.appendChild(w); lijst.appendChild(r); });
     teller.textContent = tekst().length + ' / 500 tekens'; };
@@ -693,11 +692,9 @@ function ingredientenEditor(vak, begin) {
     items.push({ h: hoeveel.value.trim(), n: n }); if (!gekend) nieuw.add(n);
     hoeveel.value = ''; zoek.value = ''; keuzes.replaceChildren(); f.textContent = ''; toonLijst(); hoeveel.focus();
   };
-  zoek.oninput = () => { keuzes.replaceChildren(); f.textContent = ''; const q = zoek.value.trim(); if (q.length < 2) return;
-    P.filter(x => laag(x.naam).includes(laag(q))).slice(0, 6).forEach(x => { const r = el('div', 'rij'); r.style.cursor = 'pointer';
-      const n = el('div', 'naam', x.naam); n.appendChild(el('div', 'voor', x.afdeling || '')); r.appendChild(n); r.appendChild(el('button', 'k', '+'));
-      r.onclick = () => voegToe(x.naam); keuzes.appendChild(r); });
-    if (!P.some(x => laag(x.naam) === laag(q))) { const b = el('button', 'knop klein', '+ "' + q + '" toevoegen (nieuw)'); b.style.marginTop = '4px'; b.onclick = () => voegToe(q); keuzes.appendChild(b); } };
+  zoek.oninput = () => { f.textContent = ''; const q = zoek.value.trim();
+    keuzelijst(keuzes, q, P.map(x => ({ naam: x.naam, sub: x.afdeling || '' })), voegToe);
+    if (q.length >= 2 && !P.some(x => laag(x.naam) === laag(q))) { const b = el('button', 'knop klein ruim', '+ "' + q + '" toevoegen (nieuw)'); b.onclick = () => voegToe(q); keuzes.appendChild(b); } };
   zoek.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (zoek.value.trim()) voegToe(zoek.value.trim()); } };
   vak.appendChild(el('div', 'label', 'Ingrediënten (voor 4,5 porties)'));
   vak.append(lijst, keuzes, rij, f, teller); toonLijst();
@@ -716,15 +713,17 @@ function receptFormulier(vak) {
   vak.appendChild(el('h2', null, g ? g.gerecht + ' aanpassen' : 'Nieuw recept'));
   const naam = el('input', 'veld'); naam.placeholder = 'Naam van het gerecht'; naam.maxLength = 60; naam.autocomplete = 'off';
   if (!g) { vak.appendChild(naam); if (bewerk.concept) naam.value = bewerk.concept.gerecht; }
-  const ing = ingredientenEditor(vak, g ? g.ingredienten : (bewerk.concept ? bewerk.concept.ingredienten : ''));
+  const c = bewerk.concept;                                // tekst van een mislukte poging gaat voor (niets kwijt)
+  const ing = ingredientenEditor(vak, c ? c.ingredienten : (g ? g.ingredienten : ''));
   vak.appendChild(el('div', 'label', 'Zo maak je het'));
-  const st = el('textarea', 'veld'); st.placeholder = 'Een paar korte stappen, één per regel'; st.maxLength = 500; st.style.marginTop = '4px';
-  st.value = g ? String(g.stappen || '') : (bewerk.concept ? bewerk.concept.stappen : '');
+  const st = el('textarea', 'veld'); st.placeholder = 'Een paar korte stappen, één per regel'; st.maxLength = 500;
+  st.value = c ? c.stappen : (g ? String(g.stappen || '') : '');
   const stTel = el('div', 'voor'); const tel = () => { stTel.textContent = st.value.length + ' / 500 tekens'; }; st.oninput = tel; tel();
   vak.append(st, stTel);
-  const f = el('p', 'melding', bewerk.fout || ''), ok = el('button', 'knop aan', 'Opslaan'); ok.style.marginTop = '10px';
+  const f = el('p', 'melding', bewerk.fout || ''), ok = el('button', 'knop aan ruim2', 'Opslaan');
   ok.onclick = async () => {
     const w = { ingredienten: ing.tekst(), stappen: st.value.trim() }, nieuwP = ing.nieuw();
+    if (w.ingredienten.length > 500) { f.textContent = 'Te veel tekst bij de ingrediënten: hoogstens 500 tekens.'; return; }   // M5: anders knipt de poortwachter stil af
     if (!g) {
       const n = naam.value.trim();
       if (!n) { f.textContent = 'Typ eerst de naam van het gerecht.'; return; }
@@ -733,20 +732,22 @@ function receptFormulier(vak) {
       const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: nu() }, nieuw); G.push(lokaal);
       bewerk = null; receptNaam = n; toon();
       try { const d = await vraag({ actie: 'voegtoe', tab: 'gerechten', rij: nieuw }); lokaal._rij = d.rij; toon(); }
-      catch (e) { G.splice(G.indexOf(lokaal), 1); if (e.message === 'toegang') return;
-        bewerk = { nieuw: true, concept: Object.assign({ gerecht: n }, w), fout: e.message === 'net' ? 'Niet opgeslagen: geen verbinding met het blad. Je tekst staat er nog; probeer opnieuw.' : 'Niet opgeslagen (' + e.message + '). Je tekst staat er nog; probeer opnieuw of meld het aan Lotte.' };
+      catch (e) { G.splice(G.indexOf(lokaal), 1);
+        bewerk = { nieuw: true, concept: Object.assign({ gerecht: n }, w), fout: e.message === 'toegang' ? 'Niet opgeslagen: je aanmelding was verlopen. Je tekst staat er nog; tik opnieuw op Opslaan.' : e.message === 'net' ? 'Niet opgeslagen: geen verbinding met het blad. Je tekst staat er nog; probeer opnieuw.' : 'Niet opgeslagen (' + e.message + '). Je tekst staat er nog; probeer opnieuw of meld het aan Lotte.' };
         toon(); return; }
       await nieuweProducten(nieuwP);
       return;
     }
     bewerk = null; receptNaam = g.gerecht;
-    for (const k of ['ingredienten', 'stappen']) { if (w[k] !== String(g[k] || '').trim() && !(await zetCel('gerechten', g, k, w[k]))) return; }
+    for (const k of ['ingredienten', 'stappen']) { if (w[k] !== String(g[k] || '').trim() && !(await zetCel('gerechten', g, k, w[k]))) {
+      bewerk = { naam: g.gerecht, concept: w, fout: 'Niet (helemaal) opgeslagen. Je tekst staat er nog; probeer opnieuw.' }; toon(); return; } }
     if (laag(g.status) !== 'nieuw van karen') await zetCel('gerechten', g, 'status', 'nieuw van Karen');   // Lotte kijkt het opnieuw na
     await nieuweProducten(nieuwP);
     toon();
   };
   vak.append(ok, f);
 }
+if (window.google && window.google.accounts) start();   // M4: Google was sneller geladen dan de pagina
 </script>
 </body>
 </html>
