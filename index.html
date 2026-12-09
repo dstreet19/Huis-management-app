@@ -641,6 +641,21 @@ function toonRecept() {
   vak.appendChild(el('h2', null, receptNaam || ''));
   receptInhoud(receptNaam, vak);
 }
+// Regel waarin je typt: hoeveelheid vooraan (bv. "500 g") blijft staan, de rest zoekt in de productenlijst.
+// Niet in de lijst? Gewoon verder typen; Lotte maakt de namen netjes bij de review.
+const HOEVEEL = /^\s*(?:(?:\d+(?:[.,]\d+)?|½|¼)\s*(?:g|gr|kg|ml|cl|dl|l|el|tl|st|stuks?|potje?|blik|zakje?|tenen|teen|snuf|scheut)?\.?\s+)*/i;
+function regelKeuzes(t, keuzes, tel) {
+  keuzes.replaceChildren();
+  const pos = t.selectionStart, begin = t.value.lastIndexOf('\n', pos - 1) + 1, eindNl = t.value.indexOf('\n', pos), eind = eindNl < 0 ? t.value.length : eindNl;
+  const regel = t.value.slice(begin, eind), voor = regel.match(HOEVEEL)[0], q = regel.slice(voor.length).trim();
+  if (q.length < 2) return;
+  P.filter(x => laag(x.naam).includes(laag(q)) && laag(x.naam) !== laag(q)).slice(0, 5).forEach(x => {
+    const rij = el('div', 'rij'); rij.appendChild(el('div', 'naam', x.naam)); rij.appendChild(el('button', 'k', '+')); rij.style.cursor = 'pointer';
+    rij.onclick = () => { const nieuw = voor + x.naam; t.value = (t.value.slice(0, begin) + nieuw + t.value.slice(eind)).slice(0, 500);
+      t.focus(); t.selectionStart = t.selectionEnd = Math.min(begin + nieuw.length, t.value.length); keuzes.replaceChildren(); tel(); };
+    keuzes.appendChild(rij);
+  });
+}
 function receptFormulier(vak) {
   const g = bewerk.nieuw ? null : recept(bewerk.naam);
   vak.appendChild(el('h2', null, g ? g.gerecht + ' aanpassen' : 'Nieuw recept'));
@@ -648,8 +663,10 @@ function receptFormulier(vak) {
   if (!g) vak.appendChild(naam);
   const vakken = [['ingredienten', 'Ingrediënten met hoeveelheid (voor 4,5 porties), één per regel'], ['stappen', 'Een paar korte stappen, één per regel']].map(([k, ph]) => {
     const t = el('textarea', 'veld'); t.placeholder = ph; t.maxLength = 500; t.value = g ? String(g[k] || '') : '';
-    const teller = el('div', 'voor'); const tel = () => { teller.textContent = t.value.length + ' / 500 tekens'; }; t.oninput = tel; tel();
-    vak.append(t, teller); return [k, t];
+    const teller = el('div', 'voor'); const tel = () => { teller.textContent = t.value.length + ' / 500 tekens'; }; tel();
+    const keuzes = el('div');                                  // ingrediënten: keuzelijstje uit de productenlijst, zoals bij "+ extra"
+    t.oninput = () => { tel(); if (k === 'ingredienten') regelKeuzes(t, keuzes, tel); };
+    vak.append(t, keuzes, teller); return [k, t];
   });
   const f = el('p', 'melding'), ok = el('button', 'knop aan', 'Opslaan'); ok.style.marginTop = '10px';
   ok.onclick = async () => {
