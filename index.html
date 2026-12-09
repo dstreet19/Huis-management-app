@@ -69,7 +69,7 @@
   .types { display: flex; gap: 4px; margin-top: 6px; }
   .types .k { flex: 1; width: auto; height: 32px; font-size: 0.95rem; }
   .klein { padding: 6px 10px; font-size: 0.85rem; }
-  .lotte { background: #FAEEDA; color: #412402; border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; font-size: 0.9rem; line-height: 1.4; }
+  .lotte { background: #534AB7; color: #EEEDFE; border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; font-size: 0.9rem; line-height: 1.4; }
   .paneel { border-top: 1px solid #7F77DD; margin-top: 8px; padding-top: 8px; }
   .paneel .knop { margin: 3px 3px 3px 0; }
   .concept { background: #633806; color: #FAEEDA; border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; font-size: 0.9rem; }
@@ -82,7 +82,8 @@
   #fout:not(:empty) { position: sticky; top: 0; z-index: 5; background: #791F1F; color: #FCEBEB; border-radius: 12px; padding: 8px 12px; }
   .gang { font-size: 1rem; margin: 3px 0 0; background: none; border: 0; color: #EEEDFE; padding: 0; text-align: left; font-family: inherit; cursor: pointer; display: block; }
   .gang span { color: #AFA9EC; font-size: 0.85rem; }
-  .lotte ul { margin: 4px 0 0; padding-left: 18px; } .lotte li { margin: 2px 0; }
+  .lotte b { color: #FAC775; } .lotte ul { margin: 4px 0 0; padding-left: 18px; } .lotte li { margin: 2px 0; }
+  .keuzes:not(:empty) { border: 1px dashed #FAC775; border-radius: 12px; padding: 0 10px 6px; margin: 6px 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -481,7 +482,14 @@ function dagIndex(r) {
 }
 const menuVan = wk => M.filter(r => zelfdeWeek(r.week, wk)).sort((a, b) => dagIndex(a) - dagIndex(b));
 const weekRij = wk => W.find(r => zelfdeWeek(r.week, wk)) || null;
-const recept = naam => G.find(g => !leeg(naam) && laag(g.gerecht) === laag(naam)) || null;
+const kern = n => laag(n).replace(/\s*\(.*\)\s*$/, '');
+const recept = naam => G.find(g => !leeg(naam) && kern(g.gerecht) === kern(naam)) || null;
+function alleGerechten() {                               // huisrecepten + alles wat al op een menu stond, zonder dubbels
+  const gezien = new Set(), uit = [];
+  [...G.map(g => g.gerecht), ...M.map(x => x.gerecht), ...M.map(x => x.alternatief), ...M.map(x => x.voorgerecht)].forEach(n => {
+    if (leeg(n)) return; const naam = String(n).replace(/\s*\(.*\)\s*$/, '').trim(); if (gezien.has(laag(naam))) return; gezien.add(laag(naam)); uit.push(naam); });
+  return uit.sort((a, b) => laag(a).localeCompare(laag(b)));
+}
 const dagtype = r => DAGTYPES.find(t => laag(r.dagtype).startsWith(t[0])) || null;
 
 async function zetCel(tabNaam, r, kolom, waarde) {        // één cel, eerst op het scherm, terug bij een fout
@@ -629,23 +637,25 @@ function toonVandaag() {
   const z = el('input', 'veld'); z.placeholder = 'Zoek een recept'; z.autocomplete = 'off'; z.maxLength = 60;
   const lijst = el('div');
   const zoek = () => { lijst.replaceChildren(); const q = laag(z.value);
-    const gevonden = G.filter(g => !leeg(g.gerecht) && (q.length < 1 || laag(g.gerecht).includes(q))).sort((a, b) => laag(a.gerecht).localeCompare(laag(b.gerecht)));
-    if (!gevonden.length) lijst.appendChild(el('p', 'uitleg', G.length ? 'Geen recept gevonden.' : 'Nog geen huisrecepten. Ze komen gaandeweg.'));
-    gevonden.slice(0, q ? 8 : 30).forEach(g => { const rij = el('div', 'rij'); rij.style.cursor = 'pointer';
-      const n = el('div', 'naam', g.gerecht); if (laag(g.status) !== 'nagekeken') n.appendChild(el('div', 'voor', 'nog na te kijken door Lotte'));
-      rij.appendChild(n); rij.appendChild(el('span', 'voor', '›')); rij.onclick = () => openRecept(g.gerecht); lijst.appendChild(rij); }); };
+    const gevonden = alleGerechten().filter(n => q.length < 1 || laag(n).includes(q));
+    if (!gevonden.length) lijst.appendChild(el('p', 'uitleg', q ? 'Niets gevonden. Nieuw gerecht? Tik + Nieuw recept.' : 'Nog geen gerechten.'));
+    gevonden.slice(0, q ? 10 : 40).forEach(naam => { const g = recept(naam), rij = el('div', 'rij'); rij.style.cursor = 'pointer';
+      const n = el('div', 'naam', naam); n.appendChild(el('div', 'voor', !g ? 'nog geen recept' : (laag(g.status) !== 'nagekeken' ? 'recept · nog na te kijken door Lotte' : 'recept')));
+      rij.appendChild(n); rij.appendChild(el('span', 'voor', '›')); rij.onclick = () => openRecept(g ? g.gerecht : naam); lijst.appendChild(rij); }); };
   z.oninput = zoek; vak.append(z, lijst); zoek();
   if (ouder) { const b = el('button', 'knop', '+ Nieuw recept'); b.style.marginTop = '12px'; b.onclick = () => { receptTerug = 'vandaag'; bewerk = { nieuw: true }; tab = 'recept'; toon(); }; vak.appendChild(b); }
 }
 function receptInhoud(naam, vak) {
   const g = recept(naam);
-  if (!g) { vak.appendChild(el('p', 'uitleg', 'Recept volgt.')); return; }
+  if (!g) { vak.appendChild(el('p', 'uitleg', 'Recept volgt.'));
+    if (ouder && !leeg(naam)) { const b = el('button', 'knop klein', '✏️ Recept invullen'); b.onclick = () => { if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; } bewerk = { nieuw: true, concept: { gerecht: String(naam).replace(/\s*\(.*\)\s*$/, '').trim(), ingredienten: '', stappen: '' } }; tab = 'recept'; toon(); window.scrollTo(0, 0); }; vak.appendChild(b); }
+    return; }
   if (!leeg(g.ingredienten)) { vak.appendChild(el('div', 'label', 'Ingrediënten (4,5 porties)')); vak.appendChild(el('div', 'tekst', g.ingredienten)); }
   if (!leeg(g.stappen)) { vak.appendChild(el('div', 'label', 'Zo maak je het')); vak.appendChild(el('div', 'tekst', g.stappen)); }
   if (!leeg(g.kooktip)) vak.appendChild(el('p', 'uitleg', '💡 ' + g.kooktip));
   if (leeg(g.ingredienten) && leeg(g.stappen)) vak.appendChild(el('p', 'uitleg', 'Recept volgt.'));
   if (laag(g.status) !== 'nagekeken') vak.appendChild(el('p', 'uitleg', 'Nieuw' + (leeg(g.door) ? '' : ' van ' + g.door) + ': Lotte kijkt het nog na.'));
-  if (ouder && g._rij) { const b = el('button', 'knop klein', '✏️ Aanpassen'); b.onclick = () => { if (tab !== 'recept') receptTerug = tab; bewerk = { naam: g.gerecht }; tab = 'recept'; toon(); }; vak.appendChild(b); }
+  if (ouder && g._rij) { const b = el('button', 'knop klein', '✏️ Aanpassen'); b.onclick = () => { if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; } bewerk = { naam: g.gerecht }; tab = 'recept'; toon(); }; vak.appendChild(b); }
 }
 
 // ---------- Recept (lezen of invullen) ----------
@@ -657,36 +667,60 @@ function toonRecept() {
   vak.appendChild(el('h2', null, receptNaam || ''));
   receptInhoud(receptNaam, vak);
 }
-// Regel waarin je typt: hoeveelheid vooraan (bv. "500 g") blijft staan, de rest zoekt in de productenlijst.
-// Niet in de lijst? Gewoon verder typen; Lotte maakt de namen netjes bij de review.
-const HOEVEEL = /^\s*(?:(?:\d+(?:[.,]\d+)?|½|¼)\s*(?:g|gr|kg|ml|cl|dl|l|el|tl|st|stuks?|potje?|blik|zakje?|tenen|teen|snuf|scheut)?\.?\s+)*/i;
-function regelKeuzes(t, keuzes, tel) {
-  keuzes.replaceChildren();
-  const pos = t.selectionStart, begin = t.value.lastIndexOf('\n', pos - 1) + 1, eindNl = t.value.indexOf('\n', pos), eind = eindNl < 0 ? t.value.length : eindNl;
-  const regel = t.value.slice(begin, eind), voor = regel.match(HOEVEEL)[0], q = regel.slice(voor.length).trim();
-  if (q.length < 2) return;
-  P.filter(x => laag(x.naam).includes(laag(q)) && laag(x.naam) !== laag(q)).slice(0, 5).forEach(x => {
-    const rij = el('div', 'rij'); rij.appendChild(el('div', 'naam', x.naam)); rij.appendChild(el('button', 'k', '+')); rij.style.cursor = 'pointer';
-    rij.onclick = () => { const nieuw = voor + x.naam; t.value = (t.value.slice(0, begin) + nieuw + t.value.slice(eind)).slice(0, 500);
-      t.focus(); t.selectionStart = t.selectionEnd = Math.min(begin + nieuw.length, t.value.length); keuzes.replaceChildren(); tel(); };
-    keuzes.appendChild(rij);
-  });
+// Ingrediënten: één regel per ingrediënt, ✕ om weg te halen, onderaan [hoeveel] [zoek ingrediënt].
+// Keuzes uit de productenlijst; een nieuw ingrediënt komt bij Opslaan ook in de productenlijst (soort "voor het menu"). Lotte vult afdeling e.d. aan bij de review.
+function ingredientenEditor(vak, begin) {
+  const items = String(begin || '').split('\n').map(x => x.trim()).filter(x => x), nieuw = new Set();
+  const lijst = el('div'), keuzes = el('div', 'keuzes'), teller = el('div', 'voor'), f = el('p', 'uitleg');
+  const rij = el('div'); rij.style.display = 'flex'; rij.style.gap = '6px'; rij.style.marginTop = '6px';
+  const hoeveel = el('input', 'veld'); hoeveel.placeholder = 'hoeveel'; hoeveel.maxLength = 15; hoeveel.style.width = '30%'; hoeveel.autocomplete = 'off';
+  const zoek = el('input', 'veld'); zoek.placeholder = '+ ingrediënt (zoek)'; zoek.maxLength = 60; zoek.autocomplete = 'off'; zoek.setAttribute('enterkeyhint', 'done');
+  rij.append(hoeveel, zoek);
+  const tekst = () => items.join('\n');
+  const toonLijst = () => { lijst.replaceChildren();
+    if (!items.length) lijst.appendChild(el('p', 'uitleg', 'Nog geen ingrediënten.'));
+    items.forEach((x, i) => { const r = el('div', 'rij'); r.appendChild(el('div', 'naam', x));
+      const w = el('button', 'k', '✕'); w.setAttribute('aria-label', 'weghalen'); w.onclick = () => { items.splice(i, 1); toonLijst(); }; r.appendChild(w); lijst.appendChild(r); });
+    teller.textContent = tekst().length + ' / 500 tekens'; };
+  const voegToe = naam => {
+    const gekend = P.find(x => laag(x.naam) === laag(naam)), n = gekend ? gekend.naam : naam.trim(), regel = (hoeveel.value.trim() + ' ' + n).trim();
+    if (!n) return;
+    if ((tekst() + '\n' + regel).length > 500) { f.textContent = 'Te veel tekst: hoogstens 500 tekens in totaal.'; return; }
+    items.push(regel); if (!gekend) nieuw.add(n);
+    hoeveel.value = ''; zoek.value = ''; keuzes.replaceChildren(); f.textContent = ''; toonLijst(); hoeveel.focus();
+  };
+  zoek.oninput = () => { keuzes.replaceChildren(); f.textContent = ''; const q = zoek.value.trim(); if (q.length < 2) return;
+    P.filter(x => laag(x.naam).includes(laag(q))).slice(0, 6).forEach(x => { const r = el('div', 'rij'); r.style.cursor = 'pointer';
+      const n = el('div', 'naam', x.naam); n.appendChild(el('div', 'voor', x.afdeling || '')); r.appendChild(n); r.appendChild(el('button', 'k', '+'));
+      r.onclick = () => voegToe(x.naam); keuzes.appendChild(r); });
+    if (!P.some(x => laag(x.naam) === laag(q))) { const b = el('button', 'knop klein', '+ "' + q + '" toevoegen (nieuw)'); b.style.marginTop = '4px'; b.onclick = () => voegToe(q); keuzes.appendChild(b); } };
+  zoek.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (zoek.value.trim()) voegToe(zoek.value.trim()); } };
+  vak.appendChild(el('div', 'label', 'Ingrediënten (voor 4,5 porties)'));
+  vak.append(lijst, keuzes, rij, f, teller); toonLijst();
+  return { tekst, nieuw: () => [...nieuw].filter(n => items.some(x => x.endsWith(n)) && !P.some(x => laag(x.naam) === laag(n))) };
+}
+async function nieuweProducten(namen) {                  // bij Opslaan: nieuwe ingrediënten ook in de productenlijst
+  for (const n of namen) {
+    const rij = { naam: n, afdeling: '', plaats: '', soort: 'voor het menu', tegel: 'nee' };
+    const lokaal = Object.assign({ _rij: 0 }, rij); P.push(lokaal);
+    try { const d = await vraag({ actie: 'voegtoe', tab: 'producten', rij: rij }); lokaal._rij = d.rij; }
+    catch (e) { P.splice(P.indexOf(lokaal), 1); mislukt(e); return; }
+  }
 }
 function receptFormulier(vak) {
   const g = bewerk.nieuw ? null : recept(bewerk.naam);
   vak.appendChild(el('h2', null, g ? g.gerecht + ' aanpassen' : 'Nieuw recept'));
   const naam = el('input', 'veld'); naam.placeholder = 'Naam van het gerecht'; naam.maxLength = 60; naam.autocomplete = 'off';
   if (!g) { vak.appendChild(naam); if (bewerk.concept) naam.value = bewerk.concept.gerecht; }
-  const vakken = [['ingredienten', 'Ingrediënten met hoeveelheid (voor 4,5 porties), één per regel'], ['stappen', 'Een paar korte stappen, één per regel']].map(([k, ph]) => {
-    const t = el('textarea', 'veld'); t.placeholder = ph; t.maxLength = 500; t.value = g ? String(g[k] || '') : (bewerk.concept ? bewerk.concept[k] : '');
-    const teller = el('div', 'voor'); const tel = () => { teller.textContent = t.value.length + ' / 500 tekens'; }; tel();
-    const keuzes = el('div');                                  // ingrediënten: keuzelijstje uit de productenlijst, zoals bij "+ extra"
-    t.oninput = () => { tel(); if (k === 'ingredienten') regelKeuzes(t, keuzes, tel); };
-    vak.append(t, keuzes, teller); return [k, t];
-  });
+  const ing = ingredientenEditor(vak, g ? g.ingredienten : (bewerk.concept ? bewerk.concept.ingredienten : ''));
+  vak.appendChild(el('div', 'label', 'Zo maak je het'));
+  const st = el('textarea', 'veld'); st.placeholder = 'Een paar korte stappen, één per regel'; st.maxLength = 500; st.style.marginTop = '4px';
+  st.value = g ? String(g.stappen || '') : (bewerk.concept ? bewerk.concept.stappen : '');
+  const stTel = el('div', 'voor'); const tel = () => { stTel.textContent = st.value.length + ' / 500 tekens'; }; st.oninput = tel; tel();
+  vak.append(st, stTel);
   const f = el('p', 'melding', bewerk.fout || ''), ok = el('button', 'knop aan', 'Opslaan'); ok.style.marginTop = '10px';
   ok.onclick = async () => {
-    const w = Object.fromEntries(vakken.map(([k, t]) => [k, t.value.trim()]));
+    const w = { ingredienten: ing.tekst(), stappen: st.value.trim() }, nieuwP = ing.nieuw();
     if (!g) {
       const n = naam.value.trim();
       if (!n) { f.textContent = 'Typ eerst de naam van het gerecht.'; return; }
@@ -697,12 +731,14 @@ function receptFormulier(vak) {
       try { const d = await vraag({ actie: 'voegtoe', tab: 'gerechten', rij: nieuw }); lokaal._rij = d.rij; toon(); }
       catch (e) { G.splice(G.indexOf(lokaal), 1); if (e.message === 'toegang') return;
         bewerk = { nieuw: true, concept: Object.assign({ gerecht: n }, w), fout: e.message === 'net' ? 'Niet opgeslagen: geen verbinding met het blad. Je tekst staat er nog; probeer opnieuw.' : 'Niet opgeslagen (' + e.message + '). Je tekst staat er nog; probeer opnieuw of meld het aan Lotte.' };
-        toon(); }
+        toon(); return; }
+      await nieuweProducten(nieuwP);
       return;
     }
     bewerk = null; receptNaam = g.gerecht;
-    for (const [k] of vakken) { if (w[k] !== String(g[k] || '').trim() && !(await zetCel('gerechten', g, k, w[k]))) return; }
+    for (const k of ['ingredienten', 'stappen']) { if (w[k] !== String(g[k] || '').trim() && !(await zetCel('gerechten', g, k, w[k]))) return; }
     if (laag(g.status) !== 'nieuw van karen') await zetCel('gerechten', g, 'status', 'nieuw van Karen');   // Lotte kijkt het opnieuw na
+    await nieuweProducten(nieuwP);
     toon();
   };
   vak.append(ok, f);
