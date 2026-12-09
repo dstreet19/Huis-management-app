@@ -634,12 +634,13 @@ function toonVandaag() {
     vak.appendChild(d);
   }
   vak.appendChild(el('h2', null, '📖 Recepten'));
-  const z = el('input', 'veld'); z.placeholder = 'Zoek een recept'; z.autocomplete = 'off'; z.maxLength = 60;
+  const z = el('input', 'veld'); z.placeholder = 'Zoek een recept (typ een paar letters)'; z.autocomplete = 'off'; z.maxLength = 60;
   const lijst = el('div');
   const zoek = () => { lijst.replaceChildren(); const q = laag(z.value);
-    const gevonden = alleGerechten().filter(n => q.length < 1 || laag(n).includes(q));
-    if (!gevonden.length) lijst.appendChild(el('p', 'uitleg', q ? 'Niets gevonden. Nieuw gerecht? Tik + Nieuw recept.' : 'Nog geen gerechten.'));
-    gevonden.slice(0, q ? 10 : 40).forEach(naam => { const g = recept(naam), rij = el('div', 'rij'); rij.style.cursor = 'pointer';
+    if (q.length < 1) return;                                   // lijst pas bij zoeken: Vandaag blijft rustig
+    const gevonden = alleGerechten().filter(n => laag(n).includes(q));
+    if (!gevonden.length) lijst.appendChild(el('p', 'uitleg', 'Niets gevonden. Nieuw gerecht? Tik + Nieuw recept.'));
+    gevonden.slice(0, 10).forEach(naam => { const g = recept(naam), rij = el('div', 'rij'); rij.style.cursor = 'pointer';
       const n = el('div', 'naam', naam); n.appendChild(el('div', 'voor', !g ? 'nog geen recept' : (laag(g.status) !== 'nagekeken' ? 'recept · nog na te kijken door Lotte' : 'recept')));
       rij.appendChild(n); rij.appendChild(el('span', 'voor', '›')); rij.onclick = () => openRecept(g ? g.gerecht : naam); lijst.appendChild(rij); }); };
   z.oninput = zoek; vak.append(z, lijst); zoek();
@@ -669,24 +670,27 @@ function toonRecept() {
 }
 // Ingrediënten: één regel per ingrediënt, ✕ om weg te halen, onderaan [hoeveel] [zoek ingrediënt].
 // Keuzes uit de productenlijst; een nieuw ingrediënt komt bij Opslaan ook in de productenlijst (soort "voor het menu"). Lotte vult afdeling e.d. aan bij de review.
+const HOEVEEL = /^\s*(?:(?:\d+(?:[.,]\d+)?|½|¼|een|halve?)\s*(?:g|gr|kg|ml|cl|dl|l|el|tl|st|stuks?|potje?|blik|blikje|zakje?|tenen|teen|snuf|scheut|bokaal|fles|pak|pakje|doos|bussel|stengels?|handvol|kopje?|sneden?|plakjes?)?\.?\s+)*/i;
 function ingredientenEditor(vak, begin) {
-  const items = String(begin || '').split('\n').map(x => x.trim()).filter(x => x), nieuw = new Set();
+  const items = String(begin || '').split('\n').map(x => x.trim()).filter(x => x).map(x => { const h = x.match(HOEVEEL)[0]; return { h: h.trim(), n: x.slice(h.length).trim() || x }; }), nieuw = new Set();
   const lijst = el('div'), keuzes = el('div', 'keuzes'), teller = el('div', 'voor'), f = el('p', 'uitleg');
   const rij = el('div'); rij.style.display = 'flex'; rij.style.gap = '6px'; rij.style.marginTop = '6px';
   const hoeveel = el('input', 'veld'); hoeveel.placeholder = 'hoeveel'; hoeveel.maxLength = 15; hoeveel.style.width = '30%'; hoeveel.autocomplete = 'off';
   const zoek = el('input', 'veld'); zoek.placeholder = '+ ingrediënt (zoek)'; zoek.maxLength = 60; zoek.autocomplete = 'off'; zoek.setAttribute('enterkeyhint', 'done');
   rij.append(hoeveel, zoek);
-  const tekst = () => items.join('\n');
+  const tekst = () => items.map(x => (x.h + ' ' + x.n).trim()).join('\n');
   const toonLijst = () => { lijst.replaceChildren();
     if (!items.length) lijst.appendChild(el('p', 'uitleg', 'Nog geen ingrediënten.'));
-    items.forEach((x, i) => { const r = el('div', 'rij'); r.appendChild(el('div', 'naam', x));
+    items.forEach((x, i) => { const r = el('div', 'rij');
+      const h = el('input', 'veld'); h.value = x.h; h.placeholder = 'hoeveel'; h.maxLength = 15; h.style.width = '30%'; h.style.padding = '7px 10px'; h.setAttribute('aria-label', 'hoeveelheid ' + x.n);
+      h.oninput = () => { x.h = h.value.trim(); teller.textContent = tekst().length + ' / 500 tekens'; }; r.appendChild(h); r.appendChild(el('div', 'naam', x.n));
       const w = el('button', 'k', '✕'); w.setAttribute('aria-label', 'weghalen'); w.onclick = () => { items.splice(i, 1); toonLijst(); }; r.appendChild(w); lijst.appendChild(r); });
     teller.textContent = tekst().length + ' / 500 tekens'; };
   const voegToe = naam => {
     const gekend = P.find(x => laag(x.naam) === laag(naam)), n = gekend ? gekend.naam : naam.trim(), regel = (hoeveel.value.trim() + ' ' + n).trim();
     if (!n) return;
     if ((tekst() + '\n' + regel).length > 500) { f.textContent = 'Te veel tekst: hoogstens 500 tekens in totaal.'; return; }
-    items.push(regel); if (!gekend) nieuw.add(n);
+    items.push({ h: hoeveel.value.trim(), n: n }); if (!gekend) nieuw.add(n);
     hoeveel.value = ''; zoek.value = ''; keuzes.replaceChildren(); f.textContent = ''; toonLijst(); hoeveel.focus();
   };
   zoek.oninput = () => { keuzes.replaceChildren(); f.textContent = ''; const q = zoek.value.trim(); if (q.length < 2) return;
@@ -697,7 +701,7 @@ function ingredientenEditor(vak, begin) {
   zoek.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (zoek.value.trim()) voegToe(zoek.value.trim()); } };
   vak.appendChild(el('div', 'label', 'Ingrediënten (voor 4,5 porties)'));
   vak.append(lijst, keuzes, rij, f, teller); toonLijst();
-  return { tekst, nieuw: () => [...nieuw].filter(n => items.some(x => x.endsWith(n)) && !P.some(x => laag(x.naam) === laag(n))) };
+  return { tekst, nieuw: () => [...nieuw].filter(n => items.some(x => x.n === n) && !P.some(x => laag(x.naam) === laag(n))) };
 }
 async function nieuweProducten(namen) {                  // bij Opslaan: nieuwe ingrediënten ook in de productenlijst
   for (const n of namen) {
