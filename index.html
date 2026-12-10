@@ -107,6 +107,7 @@
   .knop.gekozen { border: 1.5px solid #FAC775; color: #FAC775; }
   #versie { text-align: center; margin-top: 10px; }
   .laatst { font-size: 0.85rem; color: #CECBF6; margin-top: 10px; }
+  .k:disabled { opacity: 0.45; cursor: default; }   /* 2b.5: dagtype na goedkeuring alleen kijken (zonen) */
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -150,7 +151,7 @@
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
-    <p class="uitleg" id="versie">versie 2b.4 · live 10/12/2026 21:13</p>
+    <p class="uitleg" id="versie">versie 2b.5 · live 11/12/2026 00:40</p>
   </section>
 </main>
 <script>
@@ -567,6 +568,8 @@ const STAPTEKST = {                                      // vaste vertaaltabel, 
 };
 const VOOR_LIJST = ['open', 'menu concept', 'menu goedgekeurd'];   // daarna geen wisselknop meer
 const WISSEL_MAG = ['menu concept', 'menu goedgekeurd'];
+const DAG_OPEN = ['', 'open', 'menu concept'];          // 2b.5 (M2): na goedkeuring wijzigen alleen ouders dagtype en opmerking, anders vervalt de goedkeuring voor run 2
+const magDag = stap => ouder || DAG_OPEN.includes(stap);
 let terugY = 0, melding2a = null;
 
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -673,7 +676,7 @@ function weekBlok(n) {
   if (!rijen.length) { blok.appendChild(el('p', 'uitleg', 'Lotte heeft deze week nog niet klaargezet.')); return blok; }
   blok.appendChild(el('p', 'uitleg', 'Dagtype: kies per dag wat er speelt, zodat Lotte er rekening mee houdt.'));
   const leeg7 = rijen.filter(r => leeg(r.dagtype));
-  if (leeg7.length) { const b = el('button', 'knop klein', 'Alles standaard'); b.onclick = () => allesStandaard(leeg7); blok.appendChild(b); }
+  if (leeg7.length && magDag(stap)) { const b = el('button', 'knop klein', 'Alles standaard'); b.onclick = () => allesStandaard(leeg7); blok.appendChild(b); }
   rijen.forEach(r => blok.appendChild(dagBlok(r, wk, stap, rijen)));
   if (ouder && w && stap === 'menu concept') {
     const k = 'goed' + wk, b = el('button', 'knop aan vol ruim', bevestig === k ? 'Nog eens tikken = goedkeuren' : '✅ Menu goedkeuren');
@@ -692,12 +695,12 @@ function dagBlok(r, wk, stap, rijen) {
   const types = el('div', 'types'), nu2 = dagtype(r);
   DAGTYPES.forEach(([waarde, icoon, uitleg]) => {
     const b = el('button', 'k' + (nu2 && nu2[0] === waarde ? ' aan' : ''), icoon); b.setAttribute('aria-label', uitleg); b.title = uitleg;
-    b.onclick = () => zetDagtype(r, waarde, stap); types.appendChild(b);
+    if (magDag(stap)) b.onclick = () => zetDagtype(r, waarde, stap); else b.disabled = true; types.appendChild(b);
   });
   d.appendChild(types);
   const o = el('input', 'veld kort opm');
   o.placeholder = nu2 ? nu2[2] + ': opmerking (bv. wie er niet is)' : 'opmerking'; o.maxLength = 100; o.value = r.opmerking || '';
-  o.onchange = () => { if (o.value.trim() !== String(r.opmerking || '').trim()) zetCel('weekmenu', r, 'opmerking', o.value.trim()); };
+  if (magDag(stap)) o.onchange = () => { if (o.value.trim() !== String(r.opmerking || '').trim()) zetCel('weekmenu', r, 'opmerking', o.value.trim()); }; else o.readOnly = true;
   d.appendChild(o);
   if (melding2a && melding2a.rij === r._rij) d.appendChild(el('p', 'uitleg', melding2a.tekst));
   if (open2a === r._rij) d.appendChild(wisselPaneel(r, rijen, wk));
@@ -753,6 +756,7 @@ async function omwisselen(a, b) {                        // gerecht, alternatief
 // ---------- Vandaag ----------
 function toonVandaag() {
   const vak = $('vandaag'); vak.replaceChildren();
+  const dz = bestellingen().deze; if (dz && !leeg(dz.zin)) vak.appendChild(lotteZegt(dz.zin));   // 2b.5: spraakvenster van Lotte = kolom zin van Deze bestelling (tabblad week)
   const wk = zaterdag(0), i = (new Date().getDay() + 1) % 7, r = menuVan(wk).find(x => dagIndex(x) === i);
   vak.appendChild(el('h2', null, 'Vandaag, ' + datum(plusDagen(wk, i))));
   if (!r || leeg(r.gerecht)) vak.appendChild(el('p', 'uitleg', 'Nog geen gerecht voor vandaag in het weekmenu.'));
@@ -856,7 +860,8 @@ function receptFormulier(vak) {
   vak.append(st, stTel);
   const f = el('p', 'melding', bewerk.fout || ''), ok = bewaarKnop('recept', 'Bewaar recept', async () => {
     const w = { ingredienten: ing.tekst(), stappen: st.value.trim() }, nieuwP = ing.nieuw();
-    if (w.ingredienten.length > 500) { f.textContent = 'Te veel tekst bij de ingrediënten: hoogstens 500 tekens.'; return false; }   // M5: anders knipt de poortwachter stil af
+    if (w.ingredienten.length > 500) { f.textContent = 'Te veel tekst bij de ingrediënten: hoogstens 500 tekens.'; return false; }
+    if (w.stappen.length > 500) { f.textContent = 'Te veel tekst bij de stappen: hoogstens 500 tekens.'; return false; }   // 2b.5 (N1)   // M5: anders knipt de poortwachter stil af
     if (!g) {
       const n = naam.value.trim();
       if (!n) { f.textContent = 'Typ eerst de naam van het gerecht.'; return false; }
