@@ -24,7 +24,7 @@
   .groet { color: #FAEEDA; font-size: 1.1rem; margin: 0; }
   .weetje { color: #FAC775; font-size: 0.85rem; margin: 4px 0 0; line-height: 1.4; }
   .tabs { display: flex; gap: 6px; margin: 14px 0 4px; }
-  .tab { flex: 1; padding: 9px 2px; border-radius: 999px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 0.8rem; cursor: pointer; }
+  .tab { flex: 1; padding: 9px 2px; border-radius: 999px; border: 1px solid #7F77DD; background: transparent; color: #CECBF6; font-size: 0.75rem; cursor: pointer; }
   .tab.aan { background: #FAC775; color: #412402; border-color: #FAC775; }
   h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.3rem; margin: 6px 0 8px; }
   .titelrij { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -88,9 +88,9 @@
   .naast { display: flex; gap: 6px; margin-top: 6px; } .hoeveel { width: 30%; flex: none; }
   .rij.keuze { cursor: pointer; }
   /* plakje 2b: ideeën en leerpunten (alleen opmaak) */
-  .tab { font-size: 0.75rem; }
   .idee { background: #3C3489; border-radius: 14px; padding: 10px 12px; margin: 8px 0; }
   .idee .types .k { font-size: 1.1rem; }
+  .ideenaam { font-size: 1.05rem; margin: 4px 0 2px; }
   .goud { border: 1.5px solid #FAC775; border-radius: 12px; padding: 8px 12px; margin: 10px 0; }
   .goud ul { margin: 4px 0 0; padding-left: 18px; } .goud li { margin: 2px 0; font-size: 0.9rem; }
   textarea.klein2 { min-height: 56px; }
@@ -160,7 +160,7 @@ const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen
 
 let bezig = 0, herladen = false, schrijfNr = 0, naAanmelding = '';                          // tikken onderweg: niet herladen (anders even oude toestand)
 let token = null, voornaam = '', ouder = false, tab = 'vandaag', P = [], L = [], W = [], M = [], G = [], extraOpen = false, bevestig = '', bevestigKlok;
-let welkeWeek = 0, open2a = '', receptNaam = null, receptTerug = 'vandaag', bewerk = null, V = [], concept = {};   // concept: getypte tekst (2b), blijft staan bij hertekenen   // alleen schermtoestand
+let welkeWeek = 0, open2a = '', receptNaam = null, receptTerug = 'vandaag', bewerk = null, V = [], concept = {};   // alleen schermtoestand; concept = getypte tekst (2b), blijft staan bij hertekenen
 const $ = id => document.getElementById(id);
 const laag = s => String(s == null ? '' : s).toLowerCase().trim();
 const leeg = s => String(s == null ? '' : s).trim() === '';
@@ -189,12 +189,12 @@ function bedoelJe(vak, naam, ja, nee) {
   const n = el('button', 'knop klein ruim', 'Nee, nieuw product: "' + naam + '"'); n.onclick = nee; b.appendChild(n); vak.appendChild(b);
 }
 // Eén keuzelijstje voor alle zoekvelden: vanaf 2 letters, hoogstens 8 keuzes, tik op de regel = kiezen. bron: [{ naam, sub, teken, aan }]
-function keuzelijst(vak, q, bron, kies) {
+function keuzelijst(vak, q, bron, gekozen) {
   vak.replaceChildren(); q = laag(q); if (q.length < 2) return [];
   const gevonden = bron.filter(x => past(q, x.naam)).sort((a, b) => (laag(b.naam).includes(q) ? 1 : 0) - (laag(a.naam).includes(q) ? 1 : 0)).slice(0, 8);
   gevonden.forEach(x => { const rij = el('div', 'rij keuze'), n = el('div', 'naam', x.naam); if (x.sub) n.appendChild(el('div', 'voor', x.sub)); rij.appendChild(n);
     const b = el('button', 'k' + (x.aan ? ' aan' : ''), x.teken || '+'); b.setAttribute('aria-label', 'kies ' + x.naam); rij.appendChild(b);
-    rij.onclick = () => kies(x.naam); vak.appendChild(rij); });
+    rij.onclick = () => gekozen(x.naam); vak.appendChild(rij); });
   return gevonden;
 }
 
@@ -234,6 +234,7 @@ $('afmelden').onclick = () => { google.accounts.id.disableAutoSelect(); opnieuwA
 // ---------- praten met de poortwachter ----------
 async function vraag(body) {
   if (!token) throw new Error('toegang');
+  if (body.actie === 'wijzig' && !body.rij) throw new Error('nog bezig');   // N5: vorige tik nog onderweg (rij nog niet bewaard)
   body.token = token;
   const schrijft = body.actie === 'voegtoe' || body.actie === 'wijzig';
   if (schrijft) { bezig++; schrijfNr++; }
@@ -274,11 +275,11 @@ async function laad() {
   } catch (e) { if (e.message !== 'toegang' && e.message !== 'net') fout('Laden lukte niet. Probeer opnieuw.'); }
 }
 
-const typt = () => Object.entries(concept).some(([k, t]) => !leeg(t) && (k.startsWith('lp:') ? ['vandaag', 'recept'].includes(tab) : tab === 'ideeen'));   // 2b: niet hertekenen terwijl er getypt wordt
+const typt = () => { const a = document.activeElement; return !!a && a.tagName === 'TEXTAREA' && !!a.closest('#' + tab); };   // M3: alleen tijdens het typen niet hertekenen; getypte tekst blijft in concept
 const formulierOpen = () => typt() || (tab === 'recept' && !!bewerk) || (tab === 'boodschappen' && extraOpen) || (tab === 'weekmenu' && open2a !== '');
 let foutKlok;
 function fout(tekst, ms = 5000) { $('fout').textContent = tekst; clearTimeout(foutKlok); foutKlok = setTimeout(() => { $('fout').textContent = ''; }, ms); }
-function mislukt(e) { if (e.message !== 'toegang' && e.message !== 'net') fout('Niet opgeslagen. Probeer opnieuw.'); }
+function mislukt(e) { if (e.message !== 'toegang' && e.message !== 'net') fout(e.message === 'nog bezig' ? 'Even geduld: je vorige tik wordt nog bewaard.' : 'Niet opgeslagen. Probeer opnieuw.'); }
 function net(tekst) { const b = $('net'); b.textContent = tekst; b.hidden = !tekst; }
 window.addEventListener('offline', () => net('Geen internet. Wat je nu tikt, wordt niet bewaard.'));
 window.addEventListener('online', () => { net(''); if (token) laad(); });
@@ -461,7 +462,7 @@ function extraFormulier(hw) {
     const n = a.value.replace(/\D/g, '') || '1';
     const gekend = P.find(x => laag(x.naam) === laag(naam));
     const nieuw = { week: hw ? sleutel(hw.week) : '', afdeling: gekend ? gekend.afdeling : '', product: gekend ? gekend.naam : naam, voor: '', bron: 'extra', gevraagd: n, besteld_aantal: '', status: 'besteld', label: '' };
-    const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: '' }, nieuw); L.push(lokaal); extraOpen = false; toon();
+    const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: nu() }, nieuw); L.push(lokaal); extraOpen = false; toon();
     try { const d = await vraag({ actie: 'voegtoe', tab: 'lijst', rij: nieuw }); lokaal._rij = d.rij; }
     catch (e) { L.splice(L.indexOf(lokaal), 1); toon(); mislukt(e); return; }
     if (!gekend) await nieuweProducten([nieuw.product], 'op signaal');
@@ -539,7 +540,8 @@ const dagtype = r => DAGTYPES.find(t => laag(r.dagtype).startsWith(t[0])) || nul
 
 async function zetCel(tabNaam, r, kolom, waarde) {        // één cel, eerst op het scherm, terug bij een fout
   const oud = r[kolom]; r[kolom] = waarde; toon();
-  try { await vraag({ actie: 'wijzig', tab: tabNaam, rij: r._rij, kolom: kolom, waarde: waarde }); return true; }
+  try { await vraag({ actie: 'wijzig', tab: tabNaam, rij: r._rij, kolom: kolom, waarde: waarde });
+    ['door', 'beslist_door'].forEach(k => { if (k in r) r[k] = voornaam; }); ['tijd', 'beslist_op'].forEach(k => { if (k in r) r[k] = nu(); }); toon(); return true; }   // M2: zelfde als de poortwachter
   catch (e) { r[kolom] = oud; toon(); mislukt(e); laad(); return false; }
 }
 function tweeTikken(sleutelTekst) {                      // weghalen en goedkeuren: 2 tikken binnen 4 s (touchscreens)
@@ -748,7 +750,7 @@ async function nieuweProducten(namen, soort = 'voor het menu') {   // nieuw prod
     const rij = { naam: n, afdeling: '', plaats: '', soort: soort, tegel: 'nee', status: 'nieuw' };
     const lokaal = Object.assign({ _rij: 0 }, rij); P.push(lokaal);
     try { const d = await vraag({ actie: 'voegtoe', tab: 'producten', rij: rij }); lokaal._rij = d.rij; }
-    catch (e) { P.splice(P.indexOf(lokaal), 1); mislukt(e); return; }
+    catch (e) { P.splice(P.indexOf(lokaal), 1); if (e.message !== 'toegang') fout('Opgeslagen, maar "' + n + '" kwam niet in de productenlijst. Lotte vult het aan.', 8000); return; }   // M5: niet opnieuw tikken
   }
 }
 function receptFormulier(vak) {
@@ -793,15 +795,15 @@ function receptFormulier(vak) {
 // ---------- plakje 2b: postvak (tabblad wensen) ----------
 const open2b = r => laag(r.status) !== 'verwerkt';
 const soortIs = (r, s) => laag(r.soort) === s;
-function tekstVak(sleutel, plaats, rijen = 2) {              // getypte tekst staat in concept: blijft bij hertekenen en terugkeren
+function tekstVak(sl, plaats, rijen = 2) {              // getypte tekst staat in concept: blijft bij hertekenen en terugkeren
   const t = el('textarea', 'veld klein2'); t.placeholder = plaats; t.maxLength = 500; t.rows = rijen;
-  t.value = concept[sleutel] || ''; t.oninput = () => { concept[sleutel] = t.value; }; return t;
+  t.value = concept[sl] || ''; t.oninput = () => { concept[sl] = t.value; }; return t;
 }
-async function postvak(rij, sleutel, f) {                  // één rij in wensen; tekst blijft staan als het mislukt
+async function postvak(rij, sl) {                  // één rij in wensen; tekst blijft staan als het mislukt
   const lokaal = Object.assign({ _rij: 0, ingediend_door: voornaam, ingediend_op: nu(), status: '' }, rij); V.push(lokaal);
-  const oud = concept[sleutel]; delete concept[sleutel]; toon();
+  const oud = concept[sl]; delete concept[sl]; toon();
   try { const d = await vraag({ actie: 'voegtoe', tab: 'wensen', rij: rij }); lokaal._rij = d.rij; return true; }
-  catch (e) { V.splice(V.indexOf(lokaal), 1); concept[sleutel] = oud; toon(); mislukt(e); return false; }
+  catch (e) { V.splice(V.indexOf(lokaal), 1); concept[sl] = oud; toon(); mislukt(e); return false; }
 }
 function leerpunten(naam, vak) {                           // 📝 onder elk recept: open leerpunten + veld (iedereen)
   if (leeg(naam)) return;
@@ -826,7 +828,7 @@ function toonIdeeen() {
   if (!ideeen.length) vak.appendChild(el('p', 'uitleg', 'Lotte heeft nog geen nieuwe ideeën klaargezet.'));
   ideeen.forEach(r => {
     const d = el('div', 'idee'), regels = String(r.wens || '').split('\n');
-    d.appendChild(el('div', 'gerecht', regels[0]));
+    d.appendChild(el('div', 'ideenaam', regels[0]));
     if (regels.length > 1) d.appendChild(el('div', 'voor', regels[1]));
     const rest = regels.slice(2).join('\n').trim();           // regel 3 en verder: ingrediënten en stappen die Lotte voorstelt
     if (rest) { const open = ideeOpen.has(r._rij), b = el('button', 'knop klein ruim', open ? '📖 Recept verbergen' : '📖 Recept bekijken');
@@ -838,18 +840,18 @@ function toonIdeeen() {
       b.onclick = () => { if (r.keuze !== t) zetCel('wensen', r, 'keuze', t); }; types.appendChild(b); });
     d.appendChild(types);
     const sl = 'rd:' + r._rij;
-    const t = tekstVak(sl, leeg(r.reden) ? 'Waarom? (mag leeg)' : 'Waarom: ' + r.reden, 1); t.classList.add('ruim');
+    const t = tekstVak(sl, 'Waarom? (mag leeg)', 1); t.classList.add('ruim');
     const b = el('button', 'knop klein ruim', 'Waarom bewaren');
     b.onclick = async () => { const w = t.value.trim(); if (!w) { fout('Typ eerst waarom.'); return; }
       const oud = concept[sl]; delete concept[sl]; if (!(await zetCel('wensen', r, 'reden', w))) { concept[sl] = oud; toon(); } };
     d.append(t, b);
-    if (!leeg(r.keuze) || !leeg(r.reden)) d.appendChild(el('div', 'voor', 'laatst: ' + (r.keuze || '') + (leeg(r.reden) ? '' : ' “' + r.reden + '”') + (leeg(r.ingediend_door) ? '' : ' · ' + r.ingediend_door) + (tijdKort(r.ingediend_op) ? ' ' + tijdKort(r.ingediend_op) : '')));
+    if (!leeg(r.keuze) || !leeg(r.reden)) d.appendChild(el('div', 'voor', 'laatst: ' + (r.keuze || '') + (leeg(r.reden) ? '' : ' “' + r.reden + '”') + (leeg(r.beslist_door) ? '' : ' · ' + r.beslist_door) + (tijdKort(r.beslist_op) ? ' ' + tijdKort(r.beslist_op) : '')));
     vak.appendChild(d);
   });
   vak.appendChild(el('h2', 'ruim2', '+ Eigen idee'));
   const t = tekstVak('eigen', 'Bv. lasagne van oma, of iets dat je ergens at'), b = el('button', 'knop aan ruim', 'Doorgeven aan Lotte');
   b.onclick = () => { const w = t.value.trim(); if (!w) { fout('Typ eerst je idee.'); return; }
-    postvak({ soort: 'eigen idee', week: zaterdag(1), wens: w, gerecht: '', status: '' }, 'eigen'); };
+    postvak({ soort: 'eigen idee', week: '', wens: w, gerecht: '', status: '' }, 'eigen'); };   // M4: week leeg, Lotte kiest
   vak.append(t, b);
   const eigen = V.filter(r => soortIs(r, 'eigen idee') && open2b(r));
   if (eigen.length) { vak.appendChild(el('div', 'afd', 'Doorgegeven, Lotte werkt ze uit'));
