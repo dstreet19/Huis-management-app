@@ -106,6 +106,7 @@
   .winkel .label { margin: 0 4px 0 0; }
   .knop.gekozen { border: 1.5px solid #FAC775; color: #FAC775; }
   #versie { text-align: center; margin-top: 10px; }
+  .laatst { font-size: 0.85rem; color: #CECBF6; margin-top: 10px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -149,7 +150,7 @@
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
-    <p class="uitleg" id="versie">versie 2b.2 · live 10/12/2026 16:55</p>
+    <p class="uitleg" id="versie">versie 2b.3 · live 10/12/2026 20:02</p>
   </section>
 </main>
 <script>
@@ -348,7 +349,7 @@ function toon() {
   document.querySelector('main').classList.toggle('breed', tab === 'weekmenu');
   ({ vandaag: toonVandaag, weekmenu: toonWeekmenu, ideeen: toonIdeeen, aanvullen: toonAanvullen, boodschappen: toonBoodschappen, recept: toonRecept })[tab]();
 }
-TABS.forEach(t => { $('tab-' + t).onclick = () => { tab = t; open2a = ''; winkelOpen = ''; welkeAanv = null; bewerk = null; melding2a = null; toon(); laad(); }; });
+TABS.forEach(t => { $('tab-' + t).onclick = () => { tab = t; open2a = ''; winkelOpen = ''; welkeAanv = null; knopBewaard = ''; bewerk = null; melding2a = null; toon(); laad(); }; });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token) laad(); });
 
 // Aanvullen: tegels + zoeken
@@ -601,7 +602,7 @@ function winkelRegel(w, wk) {
   rij.append(a, b);
   if (winkelOpen === wk) {
     const v = el('input', 'veld kort'); v.maxLength = 40; v.placeholder = 'bv. di 22/12'; v.autocomplete = 'off';
-    const ok = el('button', 'knop aan klein', 'Bewaren'); ok.onclick = () => { const t = v.value.trim(); if (!t) { fout('Typ eerst de dag.'); return; } winkelOpen = ''; zetCel('week', w, 'boodschappendag', t); };
+    const ok = bewaarKnop('dag' + wk, 'Bewaar dag', async () => { const t = v.value.trim(); if (!t) { fout('Typ eerst de dag.'); return false; } winkelOpen = ''; return zetCel('week', w, 'boodschappendag', t); }, 'knop aan klein');
     rij.append(v, ok);
   }
   return rij;
@@ -612,6 +613,24 @@ async function zetCel(tabNaam, r, kolom, waarde) {        // één cel, eerst op
   try { await vraag({ actie: 'wijzig', tab: tabNaam, rij: r._rij, kolom: kolom, waarde: waarde });
     ['door', 'beslist_door'].forEach(k => { if (k in r) r[k] = voornaam; }); ['tijd', 'beslist_op'].forEach(k => { if (k in r) r[k] = nu(); }); toon(); return true; }   // M2: zelfde als de poortwachter
   catch (e) { r[kolom] = oud; toon(); mislukt(e); laad(); return false; }
+}
+// Eén bewaarknop voor de hele app (2b.3): tik = even "…" (tweede tik doet niets), gelukt = 2 s goud "✓ Bewaard", mislukt = knop terug, tekst blijft.
+// actie() geeft true (gelukt) of false (niet bewaard) terug.
+let knopBezig = '', knopBewaard = '', knopKlok, knopTerug = null;
+function bewaarKnop(k, tekst, actie, cls = 'knop aan klein ruim') {
+  cls = cls.replace(' aan', '');                            // rustig: gouden rand; volledig goud alleen bij "✓ Bewaard"
+  const rust = cls + ' gekozen', b = el('button', knopBewaard === k ? cls + ' aan' : rust, knopBezig === k ? '…' : knopBewaard === k ? '✓ Bewaard' : tekst);
+  b.disabled = knopBezig === k;
+  if (knopBewaard === k) knopTerug = () => { b.className = rust; b.textContent = tekst; };   // na 2 s alleen de knop terugzetten, niet het scherm hertekenen
+  b.onclick = async () => {
+    if (knopBezig) return; knopBezig = k; b.disabled = true; b.textContent = '…';
+    let ok = false; try { ok = (await actie()) === true; } catch (e) { ok = false; }
+    knopBezig = '';
+    if (ok) { knopBewaard = k; clearTimeout(knopKlok); knopKlok = setTimeout(() => { knopBewaard = ''; if (knopTerug) knopTerug(); knopTerug = null; }, 2000); }
+    b.disabled = false; b.textContent = ok ? '✓ Bewaard' : tekst; b.className = ok ? cls + ' aan' : rust;
+    if (ok || !document.body.contains(b)) toon();             // knop nog op het scherm en niet gelukt (bv. tekst ontbreekt): melding laten staan, niet hertekenen
+  };
+  return b;
 }
 function tweeTikken(sleutelTekst) {                      // weghalen en goedkeuren: 2 tikken binnen 4 s (touchscreens)
   if (bevestig === sleutelTekst) { bevestig = ''; clearTimeout(bevestigKlok); return true; }
@@ -709,16 +728,16 @@ function wisselPaneel(r, rijen, wk) {
   const v = el('input', 'veld'); v.maxLength = 60; v.autocomplete = 'off'; v.placeholder = 'Gerecht';
   const keuzes = el('div'), f = el('p', 'uitleg');
   v.oninput = () => { const lijstje = keuzelijst(keuzes, v.value, alleGerechten().map(n => ({ naam: n, sub: recept(n) ? '' : 'nog geen recept' })), n => { v.value = n; keuzes.replaceChildren(); });
-    if (!lijstje.length && v.value.trim().length >= 2) keuzes.appendChild(el('p', 'uitleg', 'Nog niet gekend: typ verder en tik Opslaan.')); };
-  const ok = el('button', 'knop aan klein ruim', 'Opslaan');
-  ok.onclick = async () => {
-    const naam = v.value.trim(); if (!naam) { f.textContent = 'Typ eerst een gerecht.'; return; }
+    if (!lijstje.length && v.value.trim().length >= 2) keuzes.appendChild(el('p', 'uitleg', 'Nog niet gekend: typ verder en tik Bewaar gerecht.')); };
+  const ok = bewaarKnop('gerecht' + r._rij, 'Bewaar gerecht', async () => {
+    const naam = v.value.trim(); if (!naam) { f.textContent = 'Typ eerst een gerecht.'; return false; }
     const gekend = recept(naam); open2a = '';
     melding2a = gekend ? null : { rij: r._rij, tekst: 'Recept onbekend: ingrediënten zelf via + extra.' };
-    if (!(await zetCel('weekmenu', r, 'gerecht', gekend ? gekend.gerecht : naam))) return;
-    if (!leeg(r.alternatief) && !(await zetCel('weekmenu', r, 'alternatief', ''))) return;
-    if (laag(r.status) === 'nieuw') await zetCel('weekmenu', r, 'status', '');
-  };
+    if (!(await zetCel('weekmenu', r, 'gerecht', gekend ? gekend.gerecht : naam))) return false;
+    if (!leeg(r.alternatief) && !(await zetCel('weekmenu', r, 'alternatief', ''))) return false;
+    if (laag(r.status) === 'nieuw') return zetCel('weekmenu', r, 'status', '');
+    return true;
+  });
   const dicht = el('button', 'knop klein ruim', 'Sluiten'); dicht.onclick = () => { open2a = ''; toon(); };
   p.append(v, keuzes, ok, dicht, f);
   return p;
@@ -772,7 +791,7 @@ function receptInhoud(naam, vak) {
 // ---------- Recept (lezen of invullen) ----------
 function naarRecept(naam, b = null) {                   // recept lezen (b leeg) of invullen; ← terug brengt je naar dezelfde plek
   if (tab !== 'recept') { receptTerug = tab; terugY = window.scrollY; }
-  receptNaam = naam; bewerk = b; tab = 'recept'; toon(); window.scrollTo(0, 0);
+  receptNaam = naam; bewerk = b; tab = 'recept'; knopBewaard = ''; toon(); window.scrollTo(0, 0);   // nieuw formulier: geen oude "✓ Bewaard"
 }
 function toonRecept() {
   const vak = $('recept'); vak.replaceChildren();
@@ -835,31 +854,30 @@ function receptFormulier(vak) {
   st.value = c ? c.stappen : (g ? String(g.stappen || '') : '');
   const stTel = el('div', 'voor'); const tel = () => { stTel.textContent = st.value.length + ' / 500 tekens'; }; st.oninput = tel; tel();
   vak.append(st, stTel);
-  const f = el('p', 'melding', bewerk.fout || ''), ok = el('button', 'knop aan ruim2', 'Opslaan');
-  ok.onclick = async () => {
+  const f = el('p', 'melding', bewerk.fout || ''), ok = bewaarKnop('recept', 'Bewaar recept', async () => {
     const w = { ingredienten: ing.tekst(), stappen: st.value.trim() }, nieuwP = ing.nieuw();
-    if (w.ingredienten.length > 500) { f.textContent = 'Te veel tekst bij de ingrediënten: hoogstens 500 tekens.'; return; }   // M5: anders knipt de poortwachter stil af
+    if (w.ingredienten.length > 500) { f.textContent = 'Te veel tekst bij de ingrediënten: hoogstens 500 tekens.'; return false; }   // M5: anders knipt de poortwachter stil af
     if (!g) {
       const n = naam.value.trim();
-      if (!n) { f.textContent = 'Typ eerst de naam van het gerecht.'; return; }
-      if (recept(n)) { f.textContent = 'Dit recept bestaat al: open het en tik op Aanpassen.'; return; }
+      if (!n) { f.textContent = 'Typ eerst de naam van het gerecht.'; return false; }
+      if (recept(n)) { f.textContent = 'Dit recept bestaat al: open het en tik op Aanpassen.'; return false; }
       const nieuw = { gerecht: n, ingredienten: w.ingredienten, kooktip: '', status: 'nieuw', stappen: w.stappen, kenmerken: '' };
       const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: nu() }, nieuw); G.push(lokaal);
       bewerk = null; receptNaam = n; toon();
       try { const d = await vraag({ actie: 'voegtoe', tab: 'gerechten', rij: nieuw }); lokaal._rij = d.rij; toon(); }
       catch (e) { G.splice(G.indexOf(lokaal), 1);
-        bewerk = { nieuw: true, concept: Object.assign({ gerecht: n }, w), fout: e.message === 'toegang' ? 'Niet opgeslagen: je aanmelding was verlopen. Je tekst staat er nog; tik opnieuw op Opslaan.' : e.message === 'net' ? 'Niet opgeslagen: geen verbinding met het blad. Je tekst staat er nog; probeer opnieuw.' : 'Niet opgeslagen (' + e.message + '). Je tekst staat er nog; probeer opnieuw of meld het aan Lotte.' };
-        toon(); return; }
+        bewerk = { nieuw: true, concept: Object.assign({ gerecht: n }, w), fout: e.message === 'toegang' ? 'Niet opgeslagen: je aanmelding was verlopen. Je tekst staat er nog; tik opnieuw op Bewaar recept.' : e.message === 'net' ? 'Niet opgeslagen: geen verbinding met het blad. Je tekst staat er nog; probeer opnieuw.' : 'Niet opgeslagen (' + e.message + '). Je tekst staat er nog; probeer opnieuw of meld het aan Lotte.' };
+        toon(); return false; }
       await nieuweProducten(nieuwP);
-      return;
+      return true;
     }
     bewerk = null; receptNaam = g.gerecht;
     for (const k of ['ingredienten', 'stappen']) { if (w[k] !== String(g[k] || '').trim() && !(await zetCel('gerechten', g, k, w[k]))) {
-      bewerk = { naam: g.gerecht, concept: w, fout: 'Niet (helemaal) opgeslagen. Je tekst staat er nog; probeer opnieuw.' }; toon(); return; } }
+      bewerk = { naam: g.gerecht, concept: w, fout: 'Niet (helemaal) opgeslagen. Je tekst staat er nog; probeer opnieuw.' }; toon(); return false; } }
     if (!laag(g.status).startsWith('nieuw')) await zetCel('gerechten', g, 'status', 'nieuw');   // Lotte kijkt het opnieuw na (door = wie aanpaste)
     await nieuweProducten(nieuwP);
-    toon();
-  };
+    toon(); return true;
+  }, 'knop aan ruim2');
   vak.append(ok, f);
 }
 // ---------- plakje 2b: postvak (tabblad wensen) ----------
@@ -883,9 +901,8 @@ function leerpunten(naam, vak) {                           // 📝 onder elk rec
     k.appendChild(ul); vak.appendChild(k); }
   const sl = 'lp:' + kern(naam);
   vak.appendChild(el('div', 'label', '📝 Leerpunt voor de volgende keer'));
-  const t = tekstVak(sl, 'Bv. rijst 7 in plaats van 5 minuten'), b = el('button', 'knop klein ruim', 'Bewaren');
-  b.onclick = () => { const w = t.value.trim(); if (!w) { fout('Typ eerst een leerpunt.'); return; }
-    postvak({ soort: 'leerpunt', gerecht: zonderHaakjes(naam), wens: w, week: '', status: '' }, sl); };
+  const t = tekstVak(sl, 'Bv. rijst 7 in plaats van 5 minuten'), b = bewaarKnop(sl, 'Bewaar leerpunt', () => { const w = t.value.trim(); if (!w) { fout('Typ eerst een leerpunt.'); return false; }
+    return postvak({ soort: 'leerpunt', gerecht: zonderHaakjes(naam), wens: w, week: '', status: '' }, sl); });
   vak.append(t, b);
 }
 const ideeOpen = new Set();                                 // welke recepten open staan (alleen schermtoestand)
@@ -911,17 +928,15 @@ function toonIdeeen() {
     d.appendChild(types);
     const sl = 'rd:' + r._rij;
     const t = tekstVak(sl, 'Waarom? (mag leeg)', 1); t.classList.add('ruim');
-    const b = el('button', 'knop klein ruim', 'Waarom bewaren');
-    b.onclick = async () => { const w = t.value.trim(); if (!w) { fout('Typ eerst waarom.'); return; }
-      const oud = concept[sl]; delete concept[sl]; if (!(await zetCel('wensen', r, 'reden', w))) { concept[sl] = oud; toon(); } };
+    const b = bewaarKnop(sl, 'Bewaar reden', async () => { const w = t.value.trim(); if (!w) { fout('Typ eerst waarom.'); return false; }
+      const oud = concept[sl]; delete concept[sl]; const ok = await zetCel('wensen', r, 'reden', w); if (!ok) { concept[sl] = oud; toon(); } return ok; });
     d.append(t, b);
-    if (!leeg(r.keuze) || !leeg(r.reden)) d.appendChild(el('div', 'voor', 'laatst: ' + (r.keuze || '') + (leeg(r.reden) ? '' : ' “' + r.reden + '”') + (leeg(r.beslist_door) ? '' : ' · ' + r.beslist_door) + (tijdKort(r.beslist_op) ? ' ' + tijdKort(r.beslist_op) : '')));
+    if (!leeg(r.keuze) || !leeg(r.reden)) d.appendChild(el('div', 'laatst', [r.beslist_door, tijdKort(r.beslist_op), r.keuze, leeg(r.reden) ? '' : '“' + r.reden + '”'].filter(x => !leeg(x)).join(' · ')));
     vak.appendChild(d);
   });
   vak.appendChild(el('h2', 'ruim2', '+ Eigen idee'));
-  const t = tekstVak('eigen', 'Bv. lasagne van oma, of iets dat je ergens at'), b = el('button', 'knop aan ruim', 'Doorgeven aan Lotte');
-  b.onclick = () => { const w = t.value.trim(); if (!w) { fout('Typ eerst je idee.'); return; }
-    postvak({ soort: 'eigen idee', week: '', wens: w, gerecht: '', status: '' }, 'eigen'); };   // M4: week leeg, Lotte kiest
+  const t = tekstVak('eigen', 'Bv. lasagne van oma, of iets dat je ergens at'), b = bewaarKnop('eigen', 'Bewaar idee', () => { const w = t.value.trim(); if (!w) { fout('Typ eerst je idee.'); return false; }
+    return postvak({ soort: 'eigen idee', week: '', wens: w, gerecht: '', status: '' }, 'eigen'); }, 'knop aan ruim');   // M4: week leeg, Lotte kiest
   vak.append(t, b);
   const eigen = V.filter(r => soortIs(r, 'eigen idee') && open2b(r));
   if (eigen.length) { vak.appendChild(el('div', 'afd', 'Doorgegeven, Lotte werkt ze uit'));
