@@ -150,7 +150,7 @@
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
-    <p class="uitleg" id="versie">versie 2b.3 · live 10/12/2026 20:02</p>
+    <p class="uitleg" id="versie">versie 2b.4 · live 10/12/2026 21:13</p>
   </section>
 </main>
 <script>
@@ -619,11 +619,11 @@ async function zetCel(tabNaam, r, kolom, waarde) {        // één cel, eerst op
 let knopBezig = '', knopBewaard = '', knopKlok, knopTerug = null;
 function bewaarKnop(k, tekst, actie, cls = 'knop aan klein ruim') {
   cls = cls.replace(' aan', '');                            // rustig: gouden rand; volledig goud alleen bij "✓ Bewaard"
-  const rust = cls + ' gekozen', b = el('button', knopBewaard === k ? cls + ' aan' : rust, knopBezig === k ? '…' : knopBewaard === k ? '✓ Bewaard' : tekst);
+  const rust = cls + ' gekozen', b = el('button', knopBewaard === k ? cls + ' aan' : rust, knopBezig === k ? 'Bewaren…' : knopBewaard === k ? '✓ Bewaard' : tekst);
   b.disabled = knopBezig === k;
   if (knopBewaard === k) knopTerug = () => { b.className = rust; b.textContent = tekst; };   // na 2 s alleen de knop terugzetten, niet het scherm hertekenen
   b.onclick = async () => {
-    if (knopBezig) return; knopBezig = k; b.disabled = true; b.textContent = '…';
+    if (knopBezig) return; knopBezig = k; b.disabled = true; b.textContent = 'Bewaren…';
     let ok = false; try { ok = (await actie()) === true; } catch (e) { ok = false; }
     knopBezig = '';
     if (ok) { knopBewaard = k; clearTimeout(knopKlok); knopKlok = setTimeout(() => { knopBewaard = ''; if (knopTerug) knopTerug(); knopTerug = null; }, 2000); }
