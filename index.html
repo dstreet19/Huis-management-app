@@ -94,6 +94,18 @@
   .goud { border: 1.5px solid #FAC775; border-radius: 12px; padding: 8px 12px; margin: 10px 0; }
   .goud ul { margin: 4px 0 0; padding-left: 18px; } .goud li { margin: 2px 0; font-size: 0.9rem; }
   textarea.klein2 { min-height: 56px; }
+  /* 2b.2: twee bestellingen en winkeldag (alleen opmaak) */
+  .bestelling { border: 1.5px solid transparent; border-radius: 14px; padding: 2px 10px 10px; }
+  .bestelling.actief { border-color: #FAC775; }
+  .bestelling.dicht { border: 1.5px dashed #5F5E5A; background: #1E1A4A; }
+  .bestelling.dicht h2, .bestelling.dicht .naam { color: #888780; }
+  .tegel:disabled { background: #2C2C2A; color: #888780; cursor: default; }
+  .tegel.op:disabled { background: #444441; color: #D3D1C7; }
+  .kaart { background: #3C3489; border-radius: 12px; padding: 8px 12px; }
+  .winkel { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .winkel .label { margin: 0 4px 0 0; }
+  .knop.gekozen { border: 1.5px solid #FAC775; color: #FAC775; }
+  #versie { text-align: center; margin-top: 10px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -122,15 +134,22 @@
     <div id="ideeen" hidden></div>
     <div id="recept" hidden></div>
     <div id="aanvullen" hidden>
-      <h2>Laatste genomen? Tik het aan.</h2>
-      <div class="tegels" id="tegels"></div>
-      <input class="veld ruim2" id="zoek" placeholder="Iets anders? Zoek een product" autocomplete="off">
-      <div id="resultaten"></div>
-      <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Weghalen: 2 keer tikken.</p>
-      <div id="deze-week"></div>
+      <div id="aanv-tabs"></div>
+      <div class="bestelling" id="aanv-kader">
+        <h2 id="aanv-titel">Laatste genomen? Tik het aan.</h2>
+        <p class="uitleg" id="aanv-week"></p>
+        <div class="tegels" id="tegels"></div>
+        <div id="aanv-open">
+          <input class="veld ruim2" id="zoek" placeholder="Iets anders? Zoek een product" autocomplete="off">
+          <div id="resultaten"></div>
+          <p class="uitleg" style="margin-top:8px">Geel = staat op de lijst. Weghalen: 2 keer tikken.</p>
+        </div>
+        <div id="aanv-lijst"></div>
+      </div>
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
+    <p class="uitleg" id="versie">versie 2b.2 · live 10/12/2026 16:55</p>
   </section>
 </main>
 <script>
@@ -160,7 +179,7 @@ const kies = lijst => lijst[Math.floor(Math.random() * lijst.length)]; // alleen
 
 let bezig = 0, herladen = false, schrijfNr = 0, naAanmelding = '';                          // tikken onderweg: niet herladen (anders even oude toestand)
 let token = null, voornaam = '', ouder = false, tab = 'vandaag', P = [], L = [], W = [], M = [], G = [], extraOpen = false, bevestig = '', bevestigKlok;
-let welkeWeek = 0, open2a = '', receptNaam = null, receptTerug = 'vandaag', bewerk = null, V = [], concept = {};   // alleen schermtoestand; concept = getypte tekst (2b), blijft staan bij hertekenen
+let welkeWeek = 0, welkeAanv = null, winkelOpen = '', open2a = '', receptNaam = null, receptTerug = 'vandaag', bewerk = null, V = [], concept = {};   // alleen schermtoestand; concept = getypte tekst (2b), blijft staan bij hertekenen
 const $ = id => document.getElementById(id);
 const laag = s => String(s == null ? '' : s).toLowerCase().trim();
 const leeg = s => String(s == null ? '' : s).trim() === '';
@@ -276,7 +295,7 @@ async function laad() {
 }
 
 const typt = () => { const a = document.activeElement; return !!a && a.tagName === 'TEXTAREA' && !!a.closest('#' + tab); };   // M3: alleen tijdens het typen niet hertekenen; getypte tekst blijft in concept
-const formulierOpen = () => typt() || (tab === 'recept' && !!bewerk) || (tab === 'boodschappen' && extraOpen) || (tab === 'weekmenu' && open2a !== '');
+const formulierOpen = () => typt() || (tab === 'recept' && !!bewerk) || (tab === 'boodschappen' && extraOpen) || (tab === 'weekmenu' && (open2a !== '' || winkelOpen !== ''));
 let foutKlok;
 function fout(tekst, ms = 5000) { $('fout').textContent = tekst; clearTimeout(foutKlok); foutKlok = setTimeout(() => { $('fout').textContent = ''; }, ms); }
 function mislukt(e) { if (e.message !== 'toegang' && e.message !== 'net') fout(e.message === 'nog bezig' ? 'Even geduld: je vorige tik wordt nog bewaard.' : 'Niet opgeslagen. Probeer opnieuw.'); }
@@ -306,9 +325,18 @@ const zelfdeWeek = (a, b) => !leeg(a) && !leeg(b) && sleutel(a) === sleutel(b);
 const isOpen = r => ['', 'te bestellen'].includes(laag(r.status));
 const afdIndex = a => { const i = AFDELINGEN.indexOf(laag(a)); return i < 0 ? 999 : i; };
 
-// Regels van de huidige bestelling: met de week van nu, of nog zonder week (meldingen, nog open).
-function lijstRijen(hw) { return L.filter(r => laag(r.status) !== 'ingetrokken' && ((hw && zelfdeWeek(r.week, hw.week)) || (leeg(r.week) && isOpen(r)))); }
-function opLijst(naam) { const hw = huidigeWeek(); return L.find(r => laag(r.product) === laag(naam) && ((isOpen(r) && (leeg(r.week) || (hw && zelfdeWeek(r.week, hw.week)))) || (hw && zelfdeWeek(r.week, hw.week) && ['besteld', 'in huis'].includes(laag(r.status))))); }
+// 2b.2 Twee bestellingen: Deze = oudste week die nog niet geleverd is; Volgende = de week erna.
+// Op slot (lijst klaar door Lotte op woensdag, of besteld) = er komt niets meer bij; aanvullen gaat dan naar Volgende.
+const opSlot = w => !!w && ['lijst klaar', 'besteld'].includes(laag(w.stap));
+function bestellingen() {
+  const deze = huidigeWeek(); if (!deze) return { deze: null, volgende: null, doel: null };
+  const volgende = W.filter(x => !leeg(x.week) && sleutel(x.week) > sleutel(deze.week)).sort((a, b) => sleutel(a.week).localeCompare(sleutel(b.week)))[0] || { week: plusDagen(deze.week, 7), stap: '' };
+  return { deze, volgende, doel: opSlot(deze) ? volgende : deze };
+}
+// Regels van een bestelling; meldingen zonder week horen bij de lijst waar aanvullen naartoe gaat.
+function rijenVan(w, metLeeg) { return L.filter(r => laag(r.status) !== 'ingetrokken' && ((w && zelfdeWeek(r.week, w.week)) || (metLeeg && leeg(r.week) && isOpen(r)))); }
+const doelRijen = () => { const b = bestellingen(); return rijenVan(b.doel, true); };
+function opLijst(naam) { return doelRijen().find(r => laag(r.product) === laag(naam)); }
 const STATUSTEKST = { 'besteld': '✅ besteld', 'in huis': '🏠 nog in huis', 'niet beschikbaar': '⛔ niet beschikbaar', 'niet geleverd': '🚫 niet geleverd' };
 
 // ---------- schermen ----------
@@ -320,39 +348,40 @@ function toon() {
   document.querySelector('main').classList.toggle('breed', tab === 'weekmenu');
   ({ vandaag: toonVandaag, weekmenu: toonWeekmenu, ideeen: toonIdeeen, aanvullen: toonAanvullen, boodschappen: toonBoodschappen, recept: toonRecept })[tab]();
 }
-TABS.forEach(t => { $('tab-' + t).onclick = () => { tab = t; open2a = ''; bewerk = null; melding2a = null; toon(); laad(); }; });
+TABS.forEach(t => { $('tab-' + t).onclick = () => { tab = t; open2a = ''; winkelOpen = ''; welkeAanv = null; bewerk = null; melding2a = null; toon(); laad(); }; });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token) laad(); });
 
 // Aanvullen: tegels + zoeken
+// Aanvullen: twee identieke tabbladen (Deze · Volgende bestelling). Eén is open (gouden kader), de andere op slot: grijs, alleen kijken.
 function toonAanvullen() {
-  const vak = $('tegels'); vak.replaceChildren();
-  P.filter(p => laag(p.tegel) === 'ja').slice(0, 12).forEach(p => vak.appendChild(tegel(p.naam)));
-  zoekResultaten();
-  toonDezeWeek();
+  const b = bestellingen(), lijsten = b.deze ? [b.deze, b.volgende] : [null];
+  const kies = lijsten.length === 1 ? 0 : (welkeAanv === null ? lijsten.indexOf(b.doel) : welkeAanv), w = lijsten[kies], open = w === b.doel;
+  const tabs = $('aanv-tabs'); tabs.replaceChildren();
+  if (lijsten.length === 2) { const sch = el('div', 'tabs'); ['Deze bestelling', 'Volgende bestelling'].forEach((t, n) => { const k = el('button', 'tab' + (kies === n ? ' aan' : ''), (lijsten[n] === b.doel ? '' : '🔒 ') + t); k.onclick = () => { welkeAanv = n; toon(); }; sch.appendChild(k); }); tabs.appendChild(sch); }
+  $('aanv-kader').className = 'bestelling ' + (open ? 'actief' : 'dicht');
+  $('aanv-titel').textContent = open ? 'Laatste genomen? Tik het aan.' : '🔒 Op slot · alleen kijken';
+  $('aanv-week').textContent = w ? 'week van ' + datum(w.week) : '';
+  $('aanv-open').hidden = !open;
+  const rijen = rijenVan(w, open), vak = $('tegels'); vak.replaceChildren();
+  P.filter(p => laag(p.tegel) === 'ja').slice(0, 12).forEach(p => vak.appendChild(tegel(p.naam, rijen.find(r => laag(r.product) === laag(p.naam)), open)));
+  if (open) zoekResultaten();
+  const lijst = $('aanv-lijst'); lijst.replaceChildren();
+  const gemeld = rijen.filter(r => ['signaal', 'extra'].includes(laag(r.bron)));
+  if (gemeld.length) { lijst.appendChild(el('div', 'afd', 'Gemeld of extra')); gemeld.sort((a, c) => laag(a.product).localeCompare(laag(c.product))).forEach(r => lijst.appendChild(open ? volgendeRegel(r) : kijkRegel(r))); }
 }
-// Onder de tegels: wat deze week gemeld of extra toegevoegd is, zodat niemand het opnieuw meldt.
-function toonDezeWeek() {
-  const vak = $('deze-week'); vak.replaceChildren();
-  const tegels = new Set(P.filter(p => laag(p.tegel) === 'ja').map(p => laag(p.naam)));   // tegels tonen hun stand zelf
-  const rijen = lijstRijen(huidigeWeek()).filter(r => ['signaal', 'extra'].includes(laag(r.bron)) && laag(r.status) !== 'ingetrokken' && !tegels.has(laag(r.product)));
-  if (!rijen.length) return;
-  vak.appendChild(el('div', 'afd', 'Gemeld of extra, deze week'));
-  rijen.sort((a, b) => String(b.tijd || '9').localeCompare(String(a.tijd || '9'))).forEach(r => {   // recentste bovenaan
-    const rij = el('div', 'rij'), n = el('div', 'naam', r.product);
-    n.appendChild(el('div', 'voor', (laag(r.bron) === 'extra' ? 'extra' : 'gemeld') + (r.door ? ' · ' + r.door : '') + (tijdKort(r.tijd) ? ' · ' + tijdKort(r.tijd) : '')));
-    rij.appendChild(n); rij.appendChild(el('span', 'voor', isOpen(r) ? 'te bestellen' : (STATUSTEKST[laag(r.status)] || '')));
-    vak.appendChild(rij);
-  });
-}
-function tegel(naam) {
-  const r = opLijst(naam), b = el('button', 'tegel' + (r ? ' op' : ''), naam);
+function tegel(naam, r, open) {
+  const b = el('button', 'tegel' + (r ? ' op' : ''), naam);
   if (r) b.appendChild(el('small', null, bevestig === laag(naam) ? 'nog eens tikken = weghalen' : (!isOpen(r) ? STATUSTEKST[laag(r.status)] || 'op de lijst' : (laag(r.bron) === 'signaal' ? 'op de lijst · ' + (r.door || '') + ' ' + tijdKort(r.tijd) : 'staat al op de lijst'))));
-  b.onclick = () => meld(naam);
+  if (open) b.onclick = () => meld(naam); else b.disabled = true;       // op slot: grijs, tikken doet niets
   return b;
+}
+function kijkRegel(r) {
+  const rij = el('div', 'rij'), n = el('div', 'naam', r.product); n.appendChild(el('div', 'voor', (r.door || '') + (tijdKort(r.tijd) ? ' · ' + tijdKort(r.tijd) : ''))); rij.appendChild(n);
+  rij.appendChild(el('span', 'voor', isOpen(r) ? 'te bestellen' : (STATUSTEKST[laag(r.status)] || r.status))); return rij;
 }
 async function meld(naam) {
   const r = opLijst(naam);
-  if (r && (laag(r.bron) !== 'signaal' || !isOpen(r))) { fout(naam + ' staat al op de lijst van deze week' + (isOpen(r) ? '.' : ' (' + (STATUSTEKST[laag(r.status)] || '') + ').')); return; }
+  if (r && (laag(r.bron) !== 'signaal' || !isOpen(r))) { fout(naam + ' staat al op de lijst' + (isOpen(r) ? '.' : ' (' + (STATUSTEKST[laag(r.status)] || '') + ').')); return; }
   if (r && !tweeTikken(laag(naam))) return;              // weghalen vraagt 2 tikken
   if (r) {                                               // bevestigd: melding intrekken
     const oud = r.status; r.status = 'ingetrokken'; toon();
@@ -360,7 +389,7 @@ async function meld(naam) {
     return;
   }
   const p = P.find(x => laag(x.naam) === laag(naam));
-  const nieuw = { week: '', afdeling: p ? p.afdeling : '', product: p ? p.naam : naam, voor: '', bron: 'signaal', gevraagd: '1', besteld_aantal: '', status: 'te bestellen', label: '' };
+  const doel = bestellingen().doel, nieuw = { week: doel ? sleutel(doel.week) : '', afdeling: p ? p.afdeling : '', product: p ? p.naam : naam, voor: '', bron: 'signaal', gevraagd: '1', besteld_aantal: '', status: 'te bestellen', label: '' };
   const lokaal = Object.assign({ _rij: 0, door: voornaam, tijd: nu() }, nieuw); L.push(lokaal); toon();
   try { const d = await vraag({ actie: 'voegtoe', tab: 'lijst', rij: nieuw }); lokaal._rij = d.rij; }
   catch (e) { L.splice(L.indexOf(lokaal), 1); toon(); mislukt(e); return; }
@@ -381,30 +410,53 @@ function zoekResultaten() {
   }
 }
 
-// Boodschappen
+// Boodschappen: Karens bestellijst (Deze bestelling)
 function toonBoodschappen() {
   const vak = $('boodschappen'); vak.replaceChildren();
-  const hw = huidigeWeek(), rijen = lijstRijen(hw);
-  if (hw && laag(hw.stap) === 'besteld') { toonLevering(vak, hw); return; }
+  const b = bestellingen();
+  if (!b.deze) { vak.appendChild(el('h2', null, 'Boodschappenlijst')); vak.appendChild(el('p', 'uitleg', 'Lotte heeft de volgende week nog niet klaargezet. Meldingen staan er al op.')); perAfdeling(vak, rijenVan(null, true), volgendeRegel); return; }
+  vak.appendChild(dezeBlok(b.deze, b.doel === b.deze));
+}
+function bestelKop(blok, titel, w) {
+  blok.appendChild(el('h2', null, titel + (w ? ', week van ' + datum(w.week) : '')));
+  if (w) blok.appendChild(el('p', 'uitleg', '🛒 ' + winkelTekst(w.boodschappendag)));
+}
+function dezeBlok(hw, actief) {
+  const blok = el('div'), rijen = rijenVan(hw, actief);
+  bestelKop(blok, 'Boodschappenlijst', hw);
+  if (laag(hw.stap) === 'besteld') { toonLevering(blok, hw); return blok; }
+  if (opSlot(hw)) blok.appendChild(el('p', 'uitleg', '🔒 Op slot: hier komt niets meer bij, wel bestellen.'));
   const open = rijen.filter(isOpen).length;
-  const kop = el('div', 'titelrij'); kop.appendChild(el('h2', null, 'Boodschappenlijst' + (hw ? ', week van ' + datum(hw.week) : '')));
-  kop.appendChild(el('span', 'teller', 'nog ' + open + ' van ' + rijen.length)); vak.appendChild(kop);
-  if (hw && VOOR_LIJST.includes(laag(hw.stap))) vak.appendChild(el('p', 'concept', 'Concept, nog niet klaar om te bestellen.'));
-  if (hw && !leeg(hw.boodschappendag)) vak.appendChild(el('p', 'uitleg', 'Boodschappen: ' + datum(hw.boodschappendag)));
-  vak.appendChild(el('p', 'uitleg', 'aantal · ✅ besteld · 🏠 nog in huis · ⛔ niet beschikbaar'));
-  vak.appendChild(el('p', 'uitleg', '🏠 naast de naam = volgens Lotte in huis · ❄️ = invriezen'));
-  if (!hw) vak.appendChild(el('p', 'uitleg', 'Lotte heeft de volgende week nog niet klaargezet. Meldingen staan er al op.'));
-  let afd = null;
-  rijen.slice().sort((a, b) => afdIndex(a.afdeling) - afdIndex(b.afdeling) || laag(a.product).localeCompare(laag(b.product))).forEach(r => {
-    const naamAfd = afdIndex(r.afdeling) === 999 ? 'overig' : laag(r.afdeling);
-    if (naamAfd !== afd) { afd = naamAfd; vak.appendChild(el('div', 'afd', afd)); }
-    vak.appendChild(regel(r));
-  });
+  blok.appendChild(el('p', 'teller', 'nog ' + open + ' van ' + rijen.length));
+  if (VOOR_LIJST.includes(laag(hw.stap))) blok.appendChild(el('p', 'concept', 'Concept, nog niet klaar om te bestellen.'));
+  blok.appendChild(el('p', 'uitleg', 'aantal · ✅ besteld · 🏠 nog in huis · ⛔ niet beschikbaar'));
+  blok.appendChild(el('p', 'uitleg', '🏠 naast de naam = volgens Lotte in huis · ❄️ = invriezen'));
+  perAfdeling(blok, rijen, regel);
   const onder = el('div', 'onder');
   const extra = el('button', 'knop', '+ extra'); extra.onclick = () => { extraOpen = !extraOpen; toon(); }; onder.appendChild(extra);
   const af = el('button', 'knop breed' + (open === 0 && rijen.length ? ' aan' : ''), 'Bestelling afgesloten'); af.onclick = () => afsluiten(hw, open); onder.appendChild(af);
-  vak.appendChild(onder);
-  if (extraOpen) vak.appendChild(extraFormulier(hw));
+  blok.appendChild(onder);
+  if (extraOpen) blok.appendChild(extraFormulier(hw));
+  return blok;
+}
+function perAfdeling(blok, rijen, maak) {
+  let afd = null;
+  rijen.slice().sort((a, b) => afdIndex(a.afdeling) - afdIndex(b.afdeling) || laag(a.product).localeCompare(laag(b.product))).forEach(r => {
+    const naamAfd = afdIndex(r.afdeling) === 999 ? 'overig' : laag(r.afdeling);
+    if (naamAfd !== afd) { afd = naamAfd; blok.appendChild(el('div', 'afd', afd)); }
+    blok.appendChild(maak(r));
+  });
+}
+function volgendeRegel(r) {
+  const rij = el('div', 'rij'), k = 'x' + r._rij, n = el('div', 'naam', r.product);
+  const wie = (laag(r.bron) === 'extra' ? 'extra' : laag(r.bron) === 'signaal' ? 'gemeld' : laag(r.bron)) + (r.door ? ' · ' + r.door : '') + (tijdKort(r.tijd) ? ' · ' + tijdKort(r.tijd) : '');
+  n.appendChild(el('div', 'voor', bevestig === k ? 'nog eens tikken = weghalen' : [wie, String(r.voor || '').trim()].filter(x => x).join(' · '))); rij.appendChild(n);
+  const q = el('input', 'k'); q.type = 'text'; q.setAttribute('inputmode', 'numeric'); q.setAttribute('aria-label', 'aantal'); q.maxLength = 3; q.value = String(r.gevraagd || '').trim();
+  q.onchange = () => { const v = q.value.replace(/\D/g, '').slice(0, 3) || '1'; if (v !== String(r.gevraagd || '').trim()) zetCel('lijst', r, 'gevraagd', v); else toon(); };
+  rij.appendChild(q);
+  if (isOpen(r)) { const x = el('button', 'k' + (bevestig === k ? ' aan' : ''), '✕'); x.setAttribute('aria-label', 'weghalen'); x.onclick = () => { if (tweeTikken(k)) zetCel('lijst', r, 'status', 'ingetrokken'); }; rij.appendChild(x); }
+  else rij.appendChild(el('span', 'voor', STATUSTEKST[laag(r.status)] || r.status));
+  return rij;
 }
 function regel(r) {
   const s = laag(r.status), rij = el('div', 'rij' + (s === 'niet beschikbaar' ? ' weg' : (s === 'in huis' ? ' huis' : '')));
@@ -425,7 +477,7 @@ function regel(r) {
   return rij;
 }
 async function zetStatus(r, waarde, terug = 'te bestellen') {
-  const nieuw = laag(r.status) === waarde ? terug : waarde, oud = r.status, oudeWeek = r.week, hw = huidigeWeek();
+  const nieuw = laag(r.status) === waarde ? terug : waarde, oud = r.status, oudeWeek = r.week, hw = bestellingen().deze;
   const weekErbij = hw && leeg(r.week);                  // melding zonder week: eerst de week, dan de status
   r.status = nieuw; if (weekErbij) r.week = hw.week; toon();
   try {
@@ -482,7 +534,7 @@ async function zetStap(hw, stap) {
 
 // Na "Bestelling afgesloten": alleen aanduiden wat niet geleverd is.
 function toonLevering(vak, hw) {
-  vak.appendChild(el('h2', null, 'Controle levering, week van ' + datum(hw.week)));
+  vak.appendChild(el('div', 'label', 'Controle levering'));
   vak.appendChild(el('p', 'uitleg', 'Duid alleen aan wat níet geleverd is (🚫). De rest telt als geleverd.'));
   const rijen = L.filter(r => zelfdeWeek(r.week, hw.week) && ['besteld', 'niet geleverd'].includes(laag(r.status)))
     .sort((a, b) => afdIndex(a.afdeling) - afdIndex(b.afdeling) || laag(a.product).localeCompare(laag(b.product)));
@@ -494,8 +546,6 @@ function toonLevering(vak, hw) {
     b.onclick = () => zetStatus(r, 'niet geleverd', 'besteld'); rij.appendChild(b);
     vak.appendChild(rij);
   });
-  const nieuw = L.filter(r => leeg(r.week) && isOpen(r)).length;
-  if (nieuw) vak.appendChild(el('p', 'uitleg', nieuw + ' nieuwe melding' + (nieuw === 1 ? '' : 'en') + ' voor de volgende bestelling.'));
   const klaar = el('button', 'knop aan vol ruim2', 'Levering gecontroleerd');
   klaar.onclick = () => zetStap(hw, 'geleverd'); vak.appendChild(klaar);
   const terug = el('button', 'knop ruim', 'Toch nog iets wijzigen aan de bestelling');
@@ -537,6 +587,25 @@ function alleGerechten() {                               // huisrecepten + alles
   return uit.sort((a, b) => laag(a).localeCompare(laag(b)));
 }
 const dagtype = r => DAGTYPES.find(t => laag(r.dagtype).startsWith(t[0])) || null;
+// Winkeldag (2b.2): standaard do–vr; een andere dag zegt Karen hier, Lotte past haar timing aan. Opslag: week.boodschappendag.
+function winkelStandaard(v) {
+  const t = String(v == null ? '' : v).trim(); if (!t || /^do\s*[–-]\s*vr$/i.test(t)) return true;
+  const k = sleutel(t).match(/^(\d{4})-(\d{2})-(\d{2})$/); return !!k && [4, 5].includes(new Date(+k[1], k[2] - 1, +k[3]).getDay());
+}
+const winkelTekst = v => winkelStandaard(v) ? 'do–vr' : (/^\d{4}-\d{2}-\d{2}$/.test(sleutel(v)) ? datum(v) : String(v).trim());
+function winkelRegel(w, wk) {
+  const rij = el('div', 'kaart winkel'), std = winkelStandaard(w.boodschappendag);
+  rij.appendChild(el('span', 'label', '🛒 Winkelen'));
+  const a = el('button', 'knop klein' + (std ? ' gekozen' : ''), 'do–vr' + (std ? ' ✓' : '')); a.onclick = () => { winkelOpen = ''; if (!std) zetCel('week', w, 'boodschappendag', 'do–vr'); else toon(); };
+  const b = el('button', 'knop klein' + (!std ? ' gekozen' : ''), std ? 'andere dag' : 'andere dag: ' + winkelTekst(w.boodschappendag) + ' ✓'); b.onclick = () => { winkelOpen = winkelOpen === wk ? '' : wk; toon(); };
+  rij.append(a, b);
+  if (winkelOpen === wk) {
+    const v = el('input', 'veld kort'); v.maxLength = 40; v.placeholder = 'bv. di 22/12'; v.autocomplete = 'off';
+    const ok = el('button', 'knop aan klein', 'Bewaren'); ok.onclick = () => { const t = v.value.trim(); if (!t) { fout('Typ eerst de dag.'); return; } winkelOpen = ''; zetCel('week', w, 'boodschappendag', t); };
+    rij.append(v, ok);
+  }
+  return rij;
+}
 
 async function zetCel(tabNaam, r, kolom, waarde) {        // één cel, eerst op het scherm, terug bij een fout
   const oud = r[kolom]; r[kolom] = waarde; toon();
@@ -574,6 +643,7 @@ function toonWeekmenu() {
 function weekBlok(n) {
   const wk = zaterdag(n), rijen = menuVan(wk), w = weekRij(wk), stap = w ? laag(w.stap) : '', blok = el('div');
   blok.appendChild(el('h2', null, (n === 0 ? 'Deze week' : 'Volgende week') + ', ' + datum(wk) + ' – ' + datum(plusDagen(wk, 6))));
+  if (n === 1 && w && ouder && !['besteld', 'geleverd'].includes(stap)) blok.appendChild(winkelRegel(w, wk));
   if (w) {
     const s = el('div', 'status'), t = STAPTEKST[stap] || [w.stap, ''];
     s.appendChild(el('b', null, t[0])); if (t[1]) s.appendChild(document.createTextNode(' · ' + t[1]));
