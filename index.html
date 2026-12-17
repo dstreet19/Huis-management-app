@@ -60,6 +60,14 @@
   .status { background: #3C3489; border: 1.5px solid #FAC775; border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; }
   .status b { color: #FAC775; font-weight: 600; }
   .status p { margin: 3px 0 0; font-size: 0.85rem; color: #CECBF6; }
+  /* plakje 3b: weekbalk (alleen weergave) */
+  .balk { display: flex; gap: 3px; margin: 7px 0 3px; }
+  .balk i { flex: 1; height: 6px; border-radius: 3px; background: #534AB7; }
+  .balk i.gedaan { background: #97C459; }
+  .balk i.nu { background: #FAC775; }
+  .status .aanzet { color: #EEEDFE; }
+  .status .deadline { color: #FAC775; font-weight: 600; }
+  .status .knop { margin-top: 8px; }
   .dag { background: #3C3489; border-radius: 14px; padding: 10px 12px; margin: 8px 0; }
   .dagkop { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .dagnaam { color: #FAC775; font-size: 0.85rem; }
@@ -151,7 +159,7 @@
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
-    <p class="uitleg" id="versie">versie 2b.5 · live 11/12/2026 00:40</p>
+    <p class="uitleg" id="versie">versie 3b · live 17/12/2026 16:00</p>
   </section>
 </main>
 <script>
@@ -566,6 +574,41 @@ const STAPTEKST = {                                      // vaste vertaaltabel, 
   'besteld': ['Besteld', 'Wacht op de levering.'],
   'geleverd': ['Geleverd', 'Smakelijk!']
 };
+// 3b: weekbalk = vaste vertaaltabel van stap naar 'aan zet', alleen weergave (stapnamen uit de runregels, nooit hernoemen)
+const STAPPEN = ['open', 'menu concept', 'menu goedgekeurd', 'lijst klaar', 'besteld', 'geleverd'];
+// Eén naam per stap (geen gedeelde verantwoordelijkheid, Gino 17/12) en altijd een deadline. De tijden komen uit het weekritme
+// van de runregels (§4, §5): pas ze daar en hier samen aan. Week = zaterdag; -5 = maandag, -3 = woensdag, -1 = vrijdag, +4 = woensdag erna.
+const om = (w, n, uur) => datum(plusDagen(w.week, n)) + ' om ' + uur;
+function besteldag(w) {                                   // winkeldag uit het blad (ouder kiest); standaard do–vr = uiterlijk vrijdag
+  const v = String(w.boodschappendag == null ? '' : w.boodschappendag).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(sleutel(v))) return 'uiterlijk ' + datum(v);
+  if (winkelStandaard(v)) return 'uiterlijk ' + datum(plusDagen(w.week, -1));
+  return 'winkeldag: ' + v;
+}
+const AANZET = {
+  'open': ['Karen', 'dagtypes en winkeldag (iedereen vult mee in)', w => 'tot ' + om(w, -5, '19:30')],
+  'menu concept': ['Karen', 'menu nakijken en goedkeuren', w => 'vóór ' + om(w, -3, '13:00')],
+  'menu goedgekeurd': ['Lotte', 'boodschappenlijst', w => om(w, -3, '13:00')],
+  'lijst klaar': ['Karen', 'bestellen', besteldag],
+  'besteld': ['Karen', 'levering nakijken en afsluiten', w => 'uiterlijk ' + om(w, 4, '13:00')],
+  'geleverd': ['niemand', 'week afgesloten', () => '']
+};
+function weekbalk(stap) {                                // onbekende stap: geen balk
+  const i = STAPPEN.indexOf(laag(stap)); if (i < 0) return null;
+  const b = el('div', 'balk'); b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Stap ' + (i + 1) + ' van ' + STAPPEN.length + ': ' + STAPPEN[i]);
+  STAPPEN.forEach((x, n) => { const s = el('i', n < i ? 'gedaan' : (n === i ? 'nu' : '')); s.title = x; b.appendChild(s); });
+  return b;
+}
+function aanZet(w, vak) {                                 // regel 'Aan zet' + deadline eronder; onbekende stap: niets
+  const a = AANZET[laag(w.stap)]; if (!a) return;
+  vak.appendChild(el('p', 'aanzet', 'Aan zet: ' + a[0] + ' · ' + a[1]));
+  const d = leeg(w.week) ? '' : a[2](w); if (d) vak.appendChild(el('p', 'deadline', '⏰ ' + d));
+}
+function weekKaart(w, titel) {
+  const s = el('div', 'status'); s.appendChild(el('b', null, titel + ', week van ' + datum(sleutel(w.week))));
+  const b = weekbalk(w.stap); if (b) s.appendChild(b); aanZet(w, s);
+  return s;
+}
 const VOOR_LIJST = ['open', 'menu concept', 'menu goedgekeurd'];   // daarna geen wisselknop meer
 const WISSEL_MAG = ['menu concept', 'menu goedgekeurd'];
 const DAG_OPEN = ['', 'open', 'menu concept'];          // 2b.5 (M2): na goedkeuring wijzigen alleen ouders dagtype en opmerking, anders vervalt de goedkeuring voor run 2
@@ -669,6 +712,7 @@ function weekBlok(n) {
   if (w) {
     const s = el('div', 'status'), t = STAPTEKST[stap] || [w.stap, ''];
     s.appendChild(el('b', null, t[0])); if (t[1]) s.appendChild(document.createTextNode(' · ' + t[1]));
+    const balk = weekbalk(w.stap); if (balk) s.appendChild(balk); aanZet(w, s);   // 3b
     if (!leeg(w.zin)) s.appendChild(el('p', null, w.zin));
     blok.appendChild(s);
     if (!leeg(w.lotte_zegt)) blok.appendChild(lotteZegt(w.lotte_zegt));
@@ -756,7 +800,15 @@ async function omwisselen(a, b) {                        // gerecht, alternatief
 // ---------- Vandaag ----------
 function toonVandaag() {
   const vak = $('vandaag'); vak.replaceChildren();
-  const dz = bestellingen().deze; if (dz && !leeg(dz.zin)) vak.appendChild(lotteZegt(dz.zin));   // 2b.5: spraakvenster van Lotte = kolom zin van Deze bestelling (tabblad week)
+  const bs = bestellingen(), dz = bs.deze;
+  if (dz) vak.appendChild(weekKaart(dz, 'Deze bestelling'));                                       // 3b: weekbalk van Deze bestelling
+  if (dz && !leeg(dz.zin)) vak.appendChild(lotteZegt(dz.zin));   // 2b.5: spraakvenster van Lotte = kolom zin van Deze bestelling (tabblad week)
+  const vw = bs.volgende;                                        // 3b: Volgende week alleen als het gezin of een ouder aan zet is
+  if (dz && vw && !leeg(vw.week) && ['open', 'menu concept'].includes(laag(vw.stap))) {
+    const k = weekKaart(vw, 'Volgende week'); if (!leeg(vw.zin)) k.appendChild(el('p', null, vw.zin));
+    if (sleutel(vw.week) === zaterdag(1)) { const n = el('button', 'knop klein', 'Naar weekmenu'); n.onclick = () => { welkeWeek = 1; $('tab-weekmenu').onclick(); }; k.appendChild(n); }
+    vak.appendChild(k);
+  }
   const wk = zaterdag(0), i = (new Date().getDay() + 1) % 7, r = menuVan(wk).find(x => dagIndex(x) === i);
   vak.appendChild(el('h2', null, 'Vandaag, ' + datum(plusDagen(wk, i))));
   if (!r || leeg(r.gerecht)) vak.appendChild(el('p', 'uitleg', 'Nog geen gerecht voor vandaag in het weekmenu.'));
