@@ -159,7 +159,7 @@
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
-    <p class="uitleg" id="versie">versie 3b · live 17/12/2026 16:00</p>
+    <p class="uitleg" id="versie">versie 3b.1 · live 22/12/2026 14:14</p>
   </section>
 </main>
 <script>
@@ -444,8 +444,10 @@ function dezeBlok(hw, actief) {
   perAfdeling(blok, rijen, regel);
   const onder = el('div', 'onder');
   const extra = el('button', 'knop', '+ extra'); extra.onclick = () => { extraOpen = !extraOpen; toon(); }; onder.appendChild(extra);
-  const af = el('button', 'knop breed' + (open === 0 && rijen.length ? ' aan' : ''), 'Bestelling afgesloten'); af.onclick = () => afsluiten(hw, open); onder.appendChild(af);
+  const magAf = laag(hw.stap) === 'lijst klaar';           // 3b.1 poka-yoke: afsluiten kan pas als de lijst klaar is
+  if (magAf) { const af = el('button', 'knop breed' + (open === 0 && rijen.length ? ' aan' : ''), 'Bestelling afgesloten'); af.onclick = () => afsluiten(hw, open); onder.appendChild(af); }
   blok.appendChild(onder);
+  if (!magAf) blok.appendChild(el('p', 'uitleg', 'Afsluiten kan pas als de lijst klaar is.'));
   if (extraOpen) blok.appendChild(extraFormulier(hw));
   return blok;
 }
@@ -534,6 +536,7 @@ function extraFormulier(hw) {
 }
 async function afsluiten(hw, open) {
   if (!hw) { fout('Er is nog geen week klaargezet door Lotte.'); return; }
+  if (!opSlot(hw)) { fout('De lijst van deze week is nog niet klaar.'); return; }
   if (open > 0) { fout('Nog ' + open + ' regel' + (open === 1 ? '' : 's') + ' zonder keuze.'); return; }
   await zetStap(hw, 'besteld');
 }
