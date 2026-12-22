@@ -116,6 +116,8 @@
   #versie { text-align: center; margin-top: 10px; }
   .laatst { font-size: 0.85rem; color: #CECBF6; margin-top: 10px; }
   .k:disabled { opacity: 0.45; cursor: default; }   /* 2b.5: dagtype na goedkeuring alleen kijken (zonen) */
+  .legende { margin: 8px 0 12px; font-size: 0.85rem; line-height: 1.4; } .legende div { display: flex; gap: 6px; margin-top: 3px; }   /* 3b.2 */
+  .legende span { width: 1.6em; flex: none; text-align: center; } .legende div b { flex: none; color: #FAC775; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -159,7 +161,7 @@
     </div>
     <div id="boodschappen" hidden></div>
     <div style="text-align:center"><button class="knop" id="afmelden">Afmelden</button></div>
-    <p class="uitleg" id="versie">versie 3b.1 · live 22/12/2026 14:14</p>
+    <p class="uitleg" id="versie">versie 3b.2 · live 22/12/2026 16:56</p>
   </section>
 </main>
 <script>
@@ -568,7 +570,17 @@ function toonLevering(vak, hw) {
 // ================= plakje 2a: Weekmenu, Vandaag, Recepten =================
 // Alleen weergave en tikken. Wat er op het menu komt, beslist Lotte; goedkeuren telt Lotte alleen van Gino of Karen.
 const DAGEN = ['za', 'zo', 'ma', 'di', 'wo', 'do', 'vr'];
-const DAGTYPES = [['standaard', '✔️', 'standaard'], ['wedstrijd', '🏃', 'wedstrijd'], ['laat thuis', '🕘', 'laat thuis / ander dagritme'], ['bezoek', '👥', 'bezoek'], ['niet thuis', '🚪', 'niet thuis']];
+// 3b.2: [waarde in het blad, symbool, naam, betekenis in de legende, mag de dag leeg blijven]. Zelfde betekenis als de runregels (§8 stap 3): pas ze samen aan.
+const DAGTYPES = [
+  ['standaard', '✔️', 'standaard', 'Lotte kiest een gerecht', false],
+  ['wedstrijd', '🏃', 'wedstrijd', 'pannenkoeken, de avond ervoor pasta', false],
+  ['laat thuis', '🕘', 'later eten', 'Lotte kiest iets snels of lichts', false],
+  ['bezoek', '👥', 'bezoek', 'mag leeg, Lotte vraagt wat jullie willen', true],
+  ["karen's special", '👩‍🍳', "Karen's Special", 'mag leeg, Karen kiest zelf', true],
+  ['niet thuis', '🚪', 'niet thuis', 'mag leeg, niets te koken', true]
+];
+const magLeeg = r => { const t = dagtype(r); return !!t && t[4]; };
+const dagMist = r => !dagtype(r) || (leeg(r.gerecht) && !magLeeg(r));   // geen keuze, of leeg terwijl dat niet mag
 const STAPTEKST = {                                      // vaste vertaaltabel, alleen weergave
   'open': ['Open', 'Kies per dag het dagtype.'],
   'menu concept': ['Menu klaar als concept', 'Keur goed of wissel een gerecht.'],
@@ -704,9 +716,15 @@ function toonWeekmenu() {
   const schakel = el('div', 'tabs schakel');
   ['Deze week', 'Volgende week'].forEach((t, n) => { const b = el('button', 'tab' + (welkeWeek === n ? ' aan' : ''), t); b.onclick = () => { welkeWeek = n; open2a = ''; toon(); }; schakel.appendChild(b); });
   vak.appendChild(schakel);
+  vak.appendChild(legende());
   const weken = el('div', 'weken');
   [0, 1].forEach(n => { const b = weekBlok(n); if (n !== welkeWeek) b.classList.add('nietnu'); weken.appendChild(b); });
   vak.appendChild(weken);
+}
+function legende() {                                     // 3b.2: één keer bovenaan, geldt voor beide weken
+  const l = el('div', 'kaart legende'); l.appendChild(el('b', null, 'Kies voor elke dag een symbool'));
+  DAGTYPES.forEach(t => { const p = el('div'); p.append(el('span', null, t[1]), el('b', null, t[2]), document.createTextNode(' ' + t[3])); l.appendChild(p); });
+  return l;
 }
 function weekBlok(n) {
   const wk = zaterdag(n), rijen = menuVan(wk), w = weekRij(wk), stap = w ? laag(w.stap) : '', blok = el('div');
@@ -721,11 +739,15 @@ function weekBlok(n) {
     if (!leeg(w.lotte_zegt)) blok.appendChild(lotteZegt(w.lotte_zegt));
   }
   if (!rijen.length) { blok.appendChild(el('p', 'uitleg', 'Lotte heeft deze week nog niet klaargezet.')); return blok; }
-  blok.appendChild(el('p', 'uitleg', 'Dagtype: kies per dag wat er speelt, zodat Lotte er rekening mee houdt.'));
   const leeg7 = rijen.filter(r => leeg(r.dagtype));
   if (leeg7.length && magDag(stap)) { const b = el('button', 'knop klein', 'Alles standaard'); b.onclick = () => allesStandaard(leeg7); blok.appendChild(b); }
   rijen.forEach(r => blok.appendChild(dagBlok(r, wk, stap, rijen)));
   if (ouder && w && stap === 'menu concept') {
+    const mist = rijen.filter(dagMist);                   // 3b.2 poka-yoke: goedkeuren kan pas als elke dag klopt
+    if (mist.length) {
+      blok.appendChild(el('p', 'goud', 'Goedkeuren kan pas als elke dag klopt. Nog na te kijken: ' + mist.map(r => datum(plusDagen(wk, dagIndex(r))) + (dagtype(r) ? ' (kies een gerecht of een symbool dat leeg mag)' : ' (kies een symbool)')).join(', ') + '.'));
+      return blok;
+    }
     const k = 'goed' + wk, b = el('button', 'knop aan vol ruim', bevestig === k ? 'Nog eens tikken = goedkeuren' : '✅ Menu goedkeuren');
     b.onclick = () => { if (tweeTikken(k)) zetCel('week', w, 'stap', 'menu goedgekeurd'); };
     blok.appendChild(b);
@@ -754,9 +776,9 @@ function dagBlok(r, wk, stap, rijen) {
   return d;
 }
 async function zetDagtype(r, waarde, stap) {
-  const nieuw = dagtype(r) && dagtype(r)[0] === waarde ? '' : waarde;
-  melding2a = stap && stap !== 'open' ? { rij: r._rij, tekst: 'Lotte maakte het menu al: pas het gerecht aan of open de chat.' } : null;
-  await zetCel('weekmenu', r, 'dagtype', nieuw);
+  if (dagtype(r) && dagtype(r)[0] === waarde) return;     // 3b.2: een keuze kan je wijzigen, niet wissen
+  melding2a = stap && stap !== 'open' && !(leeg(r.gerecht) && DAGTYPES.find(t => t[0] === waarde)[4]) ? { rij: r._rij, tekst: 'Lotte maakte het menu al: pas het gerecht aan of open de chat.' } : null;
+  await zetCel('weekmenu', r, 'dagtype', waarde);
 }
 async function allesStandaard(rijen) {                   // vult alleen de dagen die nog leeg zijn
   for (const r of rijen) { if (leeg(r.dagtype) && !(await zetCel('weekmenu', r, 'dagtype', 'standaard'))) return; }
